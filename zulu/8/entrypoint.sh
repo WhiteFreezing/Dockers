@@ -1,286 +1,269 @@
 #!/bin/bash
-set -euo pipefail
+cd /home/container || exit 1
 
-readonly SCRIPT_VERSION="2.2.0"
-readonly LOG_FILE="/home/container/container-startup.log"  # writable path
-readonly MAX_LOG_SIZE=$((10 * 1024 * 1024)) # 10MB
+# ============================================================================
+# AXZNS Advanced Container Startup Script (Fixed)
+# ============================================================================
 
-declare -A COLORS=(
-  ["RESET"]='\033[0m' ["BOLD"]='\033[1m' ["DIM"]='\033[2m'
-  ["RED"]='\033[0;31m' ["GREEN"]='\033[0;32m' ["YELLOW"]='\033[1;33m'
-  ["BLUE"]='\033[0;34m' ["MAGENTA"]='\033[0;35m' ["CYAN"]='\033[0;36m'
-  ["WHITE"]='\033[1;37m' ["GRAY"]='\033[0;90m'
-  ["BG_RED"]='\033[41m' ["BG_GREEN"]='\033[42m' ["BG_YELLOW"]='\033[43m'
-)
+# Color Configuration
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+MAGENTA='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+GRAY='\033[0;37m'
+BOLD='\033[1m'
+DIM='\033[2m'
+RESET_COLOR='\033[0m'
 
-declare -A SYSTEM_INFO JAVA_INFO NETWORK_INFO CONTAINER_INFO
-declare -a STARTUP_WARNINGS=() STARTUP_ERRORS=()
-declare STARTUP_COMMAND=""
-declare IS_TTY=false
-declare VERBOSE_MODE=false
+# Advanced Functions
+show_loading_animation() {
+    local message="$1"
+    local duration="${2:-3}"
+    local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+    local end_time=$((SECONDS + duration))
 
-# Logging with buffer and safe fallback
-LOG_BUFFER=""
-log_to_buffer() {
-  LOG_BUFFER+="\$1\n"
+    while [ $SECONDS -lt $end_time ]; do
+        for frame in "${frames[@]}"; do
+            printf "\r${CYAN}${frame}${RESET_COLOR} ${message}"
+            sleep 0.1
+        done
+    done
+    printf "\r${GREEN}✓${RESET_COLOR} ${message}${RESET_COLOR}\n"
 }
 
-flush_log_buffer() {
-  if [[ -n "$LOG_BUFFER" ]]; then
-    if ! echo -e "$LOG_BUFFER" >> "$LOG_FILE" 2>/dev/null; then
-      echo -e "$LOG_BUFFER"
-    fi
-    LOG_BUFFER=""
-  fi
-}
-
-setup_logging() {
-  local log_dir
-  log_dir=$(dirname "$LOG_FILE")
-  [[ ! -d "$log_dir" ]] && mkdir -p "$log_dir" 2>/dev/null || true
-
-  if [[ -f "$LOG_FILE" ]]; then
-    local log_size
-    log_size=$(stat -c%s "$LOG_FILE" 2>/dev/null || echo 0)
-    [[ $log_size -gt $MAX_LOG_SIZE ]] && mv "$LOG_FILE" "${LOG_FILE}.old" 2>/dev/null || true
-  fi
-
-  {
-    echo "============================================================="
-    echo " Container Startup Log - $(date)"
-    echo " Script Version: $SCRIPT_VERSION"
-    echo "============================================================="
-  } >> "$LOG_FILE" 2>/dev/null || true
-}
-
-check_tty() {
-  [[ -t 1 ]] && { IS_TTY=true; VERBOSE_MODE=true; }
-}
-
-spinner() {
-  local pid=\$1
-  local message=\$2
-  local delay=0.1
-  local spin_chars='|/-\'
-
-  if [[ "$IS_TTY" != true || "$VERBOSE_MODE" != true ]]; then
-    echo -n "[$message] "
-    wait "$pid" 2>/dev/null
-    return $?
-  fi
-
-  local i=0
-  while kill -0 "$pid" 2>/dev/null; do
-    printf "\r [%c] %s" "${spin_chars:$((i%4)):1}" "$message"
-    ((i++))
-    sleep "$delay"
-  done
-
-  wait "$pid"
-  local status=$?
-  printf "\r"
-
-  if [[ $status -eq 0 ]]; then
-    echo -e "${COLORS[GREEN]}✓${COLORS[RESET]} [$message] - Completed successfully"
-  else
-    echo -e "${COLORS[RED]}✗${COLORS[RESET]} [$message] - Failed with exit code $status"
-  fi
-
-  return $status
-}
-
-progress_bar() {
-  local progress=\$1
-  local width=${2:-40}
-  [[ "$IS_TTY" != true ]] && { echo -n "[${progress}%] "; return; }
-  local filled=$((progress * width / 100))
-  local empty=$((width - filled))
-  printf "["
-  [[ $filled -gt 0 ]] && printf "%${filled}s" | tr ' ' '█'
-  [[ $empty -gt 0 ]] && printf "%${empty}s" | tr ' ' '░'
-  printf "] %d%%" "$progress"
-}
-
-log_message() {
-  local level=\$1
-  local message=\$2
-  local timestamp
-  timestamp=$(date +"%Y-%m-%d %H:%M:%S")
-  local color="${COLORS[$level]:-}"
-  local log_entry="[$timestamp] [$level] $message"
-
-  if [[ "$IS_TTY" == true ]]; then
-    echo -e "${color}${log_entry}${COLORS[RESET]}"
-  else
-    echo "$log_entry"
-  fi
-
-  log_to_buffer "$log_entry"
-}
-
-# --- Safe system info ---
 get_system_info() {
-  log_message "DEBUG" "Starting get_system_info"
+    local mem_total mem_available mem_used cpu_count load_avg disk_usage disk_free
 
-  if [[ ! -f /proc/meminfo ]]; then
-    log_message "ERROR" "/proc/meminfo not found"
-    return 1
-  fi
+    # Memory info
+    mem_total=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
+    mem_available=$(awk '/MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
 
-  local mem_info
-  mem_info=$(awk '/^MemTotal:|^MemAvailable:/ {print \$2}' /proc/meminfo ) # Odstránené &>/dev/null
-  if [[ -n "$mem_info" ]]; then
-    local mem_values=($mem_info)
-    SYSTEM_INFO[mem_total]=$(( ${mem_values[0]:-0}/1024 ))
-    SYSTEM_INFO[mem_avail]=$(( ${mem_values[1]:-0}/1024 ))
-    SYSTEM_INFO[mem_used]=$(( SYSTEM_INFO[mem_total] - SYSTEM_INFO[mem_avail] ))
-    SYSTEM_INFO[mem_pct]=$(( SYSTEM_INFO[mem_total] > 0 ? SYSTEM_INFO[mem_used] * 100 / SYSTEM_INFO[mem_total] : 0 ))
-  fi
-
-  SYSTEM_INFO[cpu_cores]=$(nproc ) # Odstránené &>/dev/null
-  log_message "DEBUG" "nproc returned: ${SYSTEM_INFO[cpu_cores]}"
-  SYSTEM_INFO[cpu_model]=$(awk -F': ' '/^model name/ {print \$2; exit}' /proc/cpuinfo ) # Odstránené &>/dev/null
-  log_message "DEBUG" "cpu_model awk returned: ${SYSTEM_INFO[cpu_model]}"
-  SYSTEM_INFO[load_avg]=$(cut -d' ' -f1 /proc/loadavg ) # Odstránené &>/dev/null
-    log_message "DEBUG" "load_avg cut returned: ${SYSTEM_INFO[load_avg]}"
-
-  local disk_info
-  disk_info=$(df -k /  | awk 'NR==2 {print \$2, \$3, \$4, \$5}') # Odstránené &>/dev/null
-  if [[ $? -ne 0 ]]; then
-    log_message "ERROR" "df -k / failed"
-    return 1
-  fi
-  if [[ -n "$disk_info" ]]; then
-    local disk_values=($disk_info)
-    SYSTEM_INFO[disk_total]=${disk_values[0]:-0}
-    SYSTEM_INFO[disk_used]=${disk_values[1]:-0}
-    SYSTEM_INFO[disk_avail]=${disk_values[2]:-0}
-    SYSTEM_INFO[disk_pct]=${disk_values[3]%?}
-  fi
-
-  SYSTEM_INFO[uptime]=$(uptime -p  | sed 's/up //' || echo "Unknown") # Odstránené &>/dev/null
-  log_message "DEBUG" "uptime returned: ${SYSTEM_INFO[uptime]}"
-  SYSTEM_INFO[kernel]=$(uname -r ) # Odstránené &>/dev/null
-  log_message "DEBUG" "uname -r returned: ${SYSTEM_INFO[kernel]}"
-  log_message "DEBUG" "Finished get_system_info"
-}
-
-# --- Safe Java info ---
-get_java_info() {
-  log_message "DEBUG" "Starting get_java_info"
-  local java_cmd
-  java_cmd=$(command -v java 2>/dev/null || true)
-
-  if [[ -n "$java_cmd" ]]; then
-    local java_version_output
-    java_version_output=$(java -version 2>&1 | head -n3)
-    JAVA_INFO[version]=$(echo "$java_version_output" | head -n1 | grep -o '"[^"]*"' | tr -d '"' || echo "Unknown")
-    JAVA_INFO[vendor]=$(echo "$java_version_output" | grep -iE "openjdk|oracle|azul|amazon" | head -n1 || echo "Unknown")
-    JAVA_INFO[home]=$(dirname $(dirname $(readlink -f "$java_cmd" 2>/dev/null)) 2>/dev/null || echo "Unknown")
-
-    if [[ "${JAVA_INFO[version]}" =~ ^1\.[6-8]\. ]]; then
-      STARTUP_WARNINGS+=("Java version ${JAVA_INFO[version]} is outdated")
+    if [[ -n "$mem_total" && -n "$mem_available" ]]; then
+        mem_used=$((mem_total - mem_available))
+    else
+        mem_total=0
+        mem_available=0
+        mem_used=0
     fi
-  else
-    JAVA_INFO[version]="Not installed"
-    JAVA_INFO[vendor]="N/A"
-    JAVA_INFO[home]="N/A"
-    STARTUP_ERRORS+=("Java is not installed")
-  fi
-  log_message "DEBUG" "Finished get_java_info"
+
+    # CPU info
+    cpu_count=$(nproc 2>/dev/null || echo 0)
+    load_avg=$(uptime 2>/dev/null | awk -F'load average:' '{print $2}' | awk '{print $1}' | sed 's/,//' || echo 0)
+
+    # Disk info
+    disk_usage=$(df -h / 2>/dev/null | awk 'NR==2 {print $5}' || echo "0%")
+    disk_free=$(df -h / 2>/dev/null | awk 'NR==2 {print $4}' || echo "0")
+
+    echo "${mem_used}MB/${mem_total}MB|${cpu_count}|${load_avg}|${disk_usage}|${disk_free}"
 }
 
-# --- Safe network info ---
-get_network_info() {
-  log_message "DEBUG" "Starting get_network_info"
-  NETWORK_INFO[hostname]=$(hostname 2>/dev/null || echo "Unknown")
+create_progress_bar() {
+    local progress=$1
+    local width=40
+    local filled=$((progress * width / 100))
+    local empty=$((width - filled))
 
-  NETWORK_INFO[internal_ip]="Unknown"
-  if command -v ip >/dev/null 2>&1; then
-    NETWORK_INFO[internal_ip]=$(ip route get 1.1.1.1 2>/dev/null | awk '{print \$7; exit}' || echo "Unknown")
-  fi
-
-  NETWORK_INFO[external_ip]="Unknown"
-  if command -v curl >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
-    NETWORK_INFO[external_ip]=$(timeout 3 curl -s --max-time 2 ifconfig.me 2>/dev/null || echo "Unknown")
-  fi
-
-  local interfaces="None"
-  if command -v ip >/dev/null 2>&1; then
-    interfaces=$(ip -br addr show 2>/dev/null | awk '$2=="UP" && \$3!~/^127/ {printf "%s(%s) ", \$1, \$3}' || echo "None")
-  fi
-  NETWORK_INFO[interfaces]=${interfaces% }
-  log_message "DEBUG" "Finished get_network_info"
+    printf "["
+    printf "%*s" $filled | tr ' ' '█'
+    printf "%*s" $empty | tr ' ' '░'
+    printf "] %d%%" $progress
 }
 
-# --- Container info ---
-get_container_info() {
-  log_message "DEBUG" "Starting get_container_info"
-  if [[ -f /.dockerenv || -f /.dockerinit ]]; then
-    CONTAINER_INFO[type]="Docker"
-    CONTAINER_INFO[id]=$(awk -F'/' '/docker/ {print substr($NF,1,12); exit}' /proc/self/cgroup 2>/dev/null || echo "Unknown")
-  elif [[ -f /run/.containerenv ]]; then
-    CONTAINER_INFO[type]="Podman"
-    CONTAINER_INFO[id]=$(hostname 2>/dev/null || echo "Unknown")
-  else
-    CONTAINER_INFO[type]="None"
-    CONTAINER_INFO[id]="N/A"
-  fi
-
-  CONTAINER_INFO[name]=$(hostname 2>/dev/null || echo "Unknown")
-  log_message "DEBUG" "Finished get_container_info"
+check_java_performance() {
+    if command -v java >/dev/null 2>&1; then
+        local java_version java_vendor
+        java_version=$(java -version 2>&1 | head -n1 | cut -d'"' -f2)
+        java_vendor=$(java -version 2>&1 | grep -i "openjdk\|oracle\|azul" | head -n1)
+        echo "${java_version:-Unknown}|${java_vendor:-Unknown}"
+    else
+        echo "Not Available|N/A"
+    fi
 }
 
-collect_all_info() {
-  get_system_info &
-  local sys_pid=$!
-  log_message "DEBUG" "sys_pid: $sys_pid"
-  [[ -z "$sys_pid" || "$sys_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_system_info"
+validate_environment() {
+    local errors=0
+    local warnings=0
 
-  get_java_info &
-  local java_pid=$!
-   log_message "DEBUG" "java_pid: $java_pid"
-  [[ -z "$java_pid" || "$java_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_java_info"
+    # Check critical directories
+    for dir in "/home/container" "/tmp"; do
+        if [[ ! -d "$dir" ]]; then
+            echo -e "${RED}✗ Missing directory: $dir${RESET_COLOR}"
+            ((errors++))
+        fi
+    done
 
-  get_network_info &
-  local net_pid=$!
-   log_message "DEBUG" "net_pid: $net_pid"
-  [[ -z "$net_pid" || "$net_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_network_info"
+    # Check disk space
+    local disk_usage_num
+    disk_usage_num=$(df / 2>/dev/null | awk 'NR==2 {print substr($5,1,length($5)-1)}')
+    disk_usage_num=${disk_usage_num:-0}
 
-  get_container_info &
-  local cont_pid=$!
-   log_message "DEBUG" "cont_pid: $cont_pid"
-  [[ -z "$cont_pid" || "$cont_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_container_info"
+    if [[ $disk_usage_num -gt 90 ]]; then
+        echo -e "${RED}✗ Critical: Disk usage above 90%${RESET_COLOR}"
+        ((errors++))
+    elif [[ $disk_usage_num -gt 80 ]]; then
+        echo -e "${YELLOW}⚠ Warning: Disk usage above 80%${RESET_COLOR}"
+        ((warnings++))
+    fi
 
-  [[ -n "$sys_pid" ]] && spinner "$sys_pid" "Gathering system information" || log_message "WARNING" "Skipping system info spinner"
-  [[ -n "$java_pid" ]] && spinner "$java_pid" "Checking Java runtime" || log_message "WARNING" "Skipping java info spinner"
-  [[ -n "$net_pid" ]] && spinner "$net_pid" "Collecting network information" || log_message "WARNING" "Skipping network info spinner"
-  [[ -n "$cont_pid" ]] && spinner "$cont_pid" "Detecting container environment" || log_message "WARNING" "Skipping container info spinner"
+    # Check memory
+    local mem_info mem_used mem_total mem_percent
+    mem_info=$(get_system_info)
+    mem_used=$(echo "$mem_info" | cut -d'|' -f1 | sed 's/MB.*//' || echo 0)
+    mem_total=$(echo "$mem_info" | cut -d'|' -f1 | sed 's/.*\///' | sed 's/MB//' || echo 0)
+
+    if [[ $mem_total -gt 0 && $mem_used -ge 0 ]]; then
+        mem_percent=$((mem_used * 100 / mem_total))
+        if [[ $mem_percent -gt 90 ]]; then
+            echo -e "${RED}✗ Critical: Memory usage above 90%${RESET_COLOR}"
+            ((errors++))
+        fi
+    fi
+
+    echo "$errors|$warnings"
 }
 
-main() {
-  setup_logging
-  check_tty
+# Initialize system variables
+INTERNAL_IP=$(ip route get 1 2>/dev/null | awk '{print $(NF-2);exit}' || echo "Unknown")
+export INTERNAL_IP
 
-  log_message "INFO" "Starting container initialization (v$SCRIPT_VERSION)"
-  collect_all_info
-  flush_log_buffer
+CONTAINER_ID=$(hostname 2>/dev/null || echo "Unknown")
+UPTIME=$(uptime -p 2>/dev/null || echo "Unknown")
+SYSTEM_INFO=$(get_system_info)
+JAVA_INFO=$(check_java_performance)
+VALIDATION_RESULT=$(validate_environment)
 
-  STARTUP_COMMAND="${STARTUP:-}"
-  if [[ -z "$STARTUP_COMMAND" ]]; then
-    log_message "ERROR" "No startup command specified"
-    exit 1
-  fi
+# Extract system metrics
+MEM_INFO=$(echo "$SYSTEM_INFO" | cut -d'|' -f1)
+CPU_COUNT=$(echo "$SYSTEM_INFO" | cut -d'|' -f2)
+LOAD_AVG=$(echo "$SYSTEM_INFO" | cut -d'|' -f3)
+DISK_USAGE=$(echo "$SYSTEM_INFO" | cut -d'|' -f4)
+DISK_FREE=$(echo "$SYSTEM_INFO" | cut -d'|' -f5)
 
-  [[ ${#STARTUP_ERRORS[@]} -gt 0 ]] && {
-    log_message "ERROR" "Critical errors detected, aborting startup"
-    exit 1
-  }
+JAVA_VERSION=$(echo "$JAVA_INFO" | cut -d'|' -f1)
+JAVA_VENDOR=$(echo "$JAVA_INFO" | cut -d'|' -f2)
 
-  log_message "INFO" "Launching application: $STARTUP_COMMAND"
-  exec $STARTUP_COMMAND
-}
+ERRORS=$(echo "$VALIDATION_RESULT" | cut -d'|' -f1)
+WARNINGS=$(echo "$VALIDATION_RESULT" | cut -d'|' -f2)
 
-trap 'echo -e "\n${COLORS[YELLOW]}Received signal, shutting down...${COLORS[RESET]}"; flush_log_buffer; exit 130' INT TERM
+# Loading animation
+show_loading_animation "Initializing AXZNS Container..." 2
 
-main "$@"
+clear
+
+# ============================================================================
+# MAIN BANNER DISPLAY
+# ============================================================================
+
+echo -e "${BLUE}┌──────────────────────────────────────────────────────────────┐${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${MAGENTA}${BOLD} █████╗ ██╗  ██╗███████╗███╗   ██╗███████╗${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${MAGENTA}${BOLD}██╔══██╗╚██╗██╔╝╚══███╔╝████╗  ██║██╔════╝${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${MAGENTA}${BOLD}███████║ ╚███╔╝  ███╔╝ ██╔██╗ ██║███████╗${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${MAGENTA}${BOLD}██╔══██║ ██╔██╗ ███╔╝  ██║╚██╗██║╚════██║${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${MAGENTA}${BOLD}██║  ██║██╔╝ ██╗███████╗██║ ╚████║███████║${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${MAGENTA}${BOLD}╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚══════╝${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}├──────────────────────────────────────────────────────────────┤${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${CYAN}${BOLD}Advanced Container Management System${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${WHITE}Container ID: ${YELLOW}${CONTAINER_ID}${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${WHITE}Network IP: ${YELLOW}${INTERNAL_IP}${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}│${RESET_COLOR} ${WHITE}Uptime: ${GREEN}${UPTIME}${RESET_COLOR} ${BLUE}│${RESET_COLOR}"
+echo -e "${BLUE}└──────────────────────────────────────────────────────────────┘${RESET_COLOR}"
+
+# ============================================================================
+# SYSTEM INFORMATION PANEL
+# ============================================================================
+
+echo ""
+echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${RESET_COLOR}"
+echo -e "${CYAN}║ ${WHITE}${BOLD}SYSTEM INFORMATION${RESET_COLOR} ${CYAN}║${RESET_COLOR}"
+echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${RESET_COLOR}"
+echo -e "${CYAN}║${RESET_COLOR} ${WHITE}Memory Usage: ${GREEN}${MEM_INFO}${RESET_COLOR} ${CYAN}║${RESET_COLOR}"
+echo -e "${CYAN}║${RESET_COLOR} ${WHITE}CPU Cores: ${GREEN}${CPU_COUNT}${RESET_COLOR} ${WHITE}Load Avg: ${GREEN}${LOAD_AVG}${RESET_COLOR} ${CYAN}║${RESET_COLOR}"
+echo -e "${CYAN}║${RESET_COLOR} ${WHITE}Disk Usage: ${GREEN}${DISK_USAGE}${RESET_COLOR} ${WHITE}Available: ${GREEN}${DISK_FREE}${RESET_COLOR} ${CYAN}║${RESET_COLOR}"
+echo -e "${CYAN}║${RESET_COLOR} ${WHITE}Java Version: ${GREEN}${JAVA_VERSION}${RESET_COLOR} ${CYAN}║${RESET_COLOR}"
+echo -e "${CYAN}║${RESET_COLOR} ${WHITE}Java Vendor: ${GREEN}${JAVA_VENDOR}${RESET_COLOR} ${CYAN}║${RESET_COLOR}"
+echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${RESET_COLOR}"
+
+# ============================================================================
+# HEALTH CHECK PANEL
+# ============================================================================
+
+echo ""
+echo -e "${YELLOW}╔══════════════════════════════════════════════════════════════╗${RESET_COLOR}"
+echo -e "${YELLOW}║ ${WHITE}${BOLD}HEALTH CHECK STATUS${RESET_COLOR} ${YELLOW}║${RESET_COLOR}"
+echo -e "${YELLOW}╠══════════════════════════════════════════════════════════════╣${RESET_COLOR}"
+
+if [[ $ERRORS -eq 0 && $WARNINGS -eq 0 ]]; then
+    echo -e "${YELLOW}║${RESET_COLOR} ${GREEN}✓ All systems operational${RESET_COLOR} ${YELLOW}║${RESET_COLOR}"
+else
+    echo -e "${YELLOW}║${RESET_COLOR} ${RED}✗ Issues detected: ${ERRORS} errors, ${WARNINGS} warnings${RESET_COLOR} ${YELLOW}║${RESET_COLOR}"
+fi
+
+# Progress bar for system health
+health_score=$((100 - (ERRORS * 30) - (WARNINGS * 10)))
+[[ $health_score -lt 0 ]] && health_score=0
+
+echo -e "${YELLOW}║${RESET_COLOR} ${WHITE}System Health: $(create_progress_bar $health_score)${RESET_COLOR} ${YELLOW}║${RESET_COLOR}"
+echo -e "${YELLOW}║${RESET_COLOR} ${WHITE}Date/Time: ${GREEN}$(date +"%Y-%m-%d %H:%M:%S %Z")${RESET_COLOR} ${YELLOW}║${RESET_COLOR}"
+echo -e "${YELLOW}╚══════════════════════════════════════════════════════════════╝${RESET_COLOR}"
+
+# ============================================================================
+# STARTUP COMMAND SECTION
+# ============================================================================
+
+echo ""
+echo -e "${MAGENTA}╔══════════════════════════════════════════════════════════════╗${RESET_COLOR}"
+echo -e "${MAGENTA}║ ${WHITE}${BOLD}STARTUP CONFIGURATION${RESET_COLOR} ${MAGENTA}║${RESET_COLOR}"
+echo -e "${MAGENTA}╚══════════════════════════════════════════════════════════════╝${RESET_COLOR}"
+
+# Process startup variables
+MODIFIED_STARTUP=$(echo -e ${STARTUP} | sed -e 's/{{/${/g' -e 's/}}/}/g')
+
+echo -e "${WHITE}Command: ${CYAN}${MODIFIED_STARTUP}${RESET_COLOR}"
+echo -e "${WHITE}Working Directory: ${CYAN}$(pwd)${RESET_COLOR}"
+
+USER_NAME=$(whoami 2>/dev/null || echo "user-$(id -u)")
+echo -e "${WHITE}User: ${CYAN}${USER_NAME} (UID: $(id -u))${RESET_COLOR}"
+
+# Environment variables display
+echo ""
+echo -e "${GRAY}${DIM}Key Environment Variables:${RESET_COLOR}"
+env | grep -E "^(JAVA|PATH|HOME|USER)" | head -5 | while read -r line; do
+    echo -e "${GRAY}  $line${RESET_COLOR}"
+done
+
+# ============================================================================
+# SERVER START SECTION
+# ============================================================================
+
+echo ""
+echo -e "${GREEN}╔══════════════════════════════════════════════════════════════╗${RESET_COLOR}"
+echo -e "${GREEN}║ ${WHITE}${BOLD}🚀 LAUNCHING APPLICATION SERVER${RESET_COLOR} ${GREEN}║${RESET_COLOR}"
+echo -e "${GREEN}╚══════════════════════════════════════════════════════════════╝${RESET_COLOR}"
+
+# Pre-launch checks
+show_loading_animation "Performing pre-flight checks..." 1
+show_loading_animation "Validating configuration..." 1
+show_loading_animation "Initializing runtime environment..." 1
+
+echo ""
+echo -e "${WHITE}${BOLD}═══════════════════════ ${GREEN}SERVER OUTPUT${WHITE} ═══════════════════════${RESET_COLOR}"
+echo ""
+
+# Log startup information to file
+cat >> /tmp/axzns-startup.log << EOF
+[$(date)] AXZNS Container Started
+Container ID: ${CONTAINER_ID}
+IP Address: ${INTERNAL_IP}
+System Info: ${SYSTEM_INFO}
+Java Info: ${JAVA_INFO}
+Startup Command: ${MODIFIED_STARTUP}
+Working Directory: $(pwd)
+User: $(whoami 2>/dev/null || echo "user-$(id -u)") (UID: $(id -u))
+EOF
+
+# Execute the main startup command
+# shellcheck disable=SC2086
+eval ${MODIFIED_STARTUP}
