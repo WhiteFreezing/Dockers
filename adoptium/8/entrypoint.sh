@@ -2,10 +2,8 @@
 set -euo pipefail
 
 readonly SCRIPT_VERSION="2.2.0"
-readonly LOG_FILE="/home/container/container-startup.log"  # changed to writable path
+readonly LOG_FILE="/home/container/container-startup.log"  # writable path
 readonly MAX_LOG_SIZE=$((10 * 1024 * 1024)) # 10MB
-readonly MIN_DISK_SPACE=$((5 * 1024 * 1024)) # 5GB in KB
-readonly MIN_MEMORY=$((512 * 1024)) # 512MB in KB
 
 declare -A COLORS=(
   ["RESET"]='\033[0m' ["BOLD"]='\033[1m' ["DIM"]='\033[2m'
@@ -24,13 +22,12 @@ declare VERBOSE_MODE=false
 # Logging with buffer and safe fallback
 LOG_BUFFER=""
 log_to_buffer() {
-  LOG_BUFFER+="\$1\n"
+  LOG_BUFFER+="$1\n"
 }
 
 flush_log_buffer() {
   if [[ -n "$LOG_BUFFER" ]]; then
     if ! echo -e "$LOG_BUFFER" >> "$LOG_FILE" 2>/dev/null; then
-      # fallback to stdout if log file not writable
       echo -e "$LOG_BUFFER"
     fi
     LOG_BUFFER=""
@@ -40,7 +37,6 @@ flush_log_buffer() {
 setup_logging() {
   local log_dir
   log_dir=$(dirname "$LOG_FILE")
-
   [[ ! -d "$log_dir" ]] && mkdir -p "$log_dir" 2>/dev/null || true
 
   if [[ -f "$LOG_FILE" ]]; then
@@ -49,7 +45,6 @@ setup_logging() {
     [[ $log_size -gt $MAX_LOG_SIZE ]] && mv "$LOG_FILE" "${LOG_FILE}.old" 2>/dev/null || true
   fi
 
-  # Batch write intro info
   {
     echo "============================================================="
     echo " Container Startup Log - $(date)"
@@ -97,12 +92,9 @@ spinner() {
 progress_bar() {
   local progress=$1
   local width=${2:-40}
-  
   [[ "$IS_TTY" != true ]] && { echo -n "[${progress}%] "; return; }
-
   local filled=$((progress * width / 100))
   local empty=$((width - filled))
-
   printf "["
   [[ $filled -gt 0 ]] && printf "%${filled}s" | tr ' ' '█'
   [[ $empty -gt 0 ]] && printf "%${empty}s" | tr ' ' '░'
@@ -126,6 +118,7 @@ log_message() {
   log_to_buffer "$log_entry"
 }
 
+# --- Safe system info ---
 get_system_info() {
   local mem_info
   mem_info=$(awk '/^MemTotal:|^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)
@@ -152,17 +145,17 @@ get_system_info() {
   fi
 
   SYSTEM_INFO[uptime]=$(uptime -p 2>/dev/null | sed 's/up //' || echo "Unknown")
-  SYSTEM_INFO[kernel]=$(uname -r 2>/dev/null || echo "Unknown")
+  SYSTEM_INFO[kernel)=$(uname -r 2>/dev/null || echo "Unknown")
 }
 
+# --- Safe Java info ---
 get_java_info() {
   local java_cmd
-  java_cmd=$(command -v java 2>/dev/null)
+  java_cmd=$(command -v java 2>/dev/null || true)
 
   if [[ -n "$java_cmd" ]]; then
     local java_version_output
     java_version_output=$(java -version 2>&1 | head -n3)
-    
     JAVA_INFO[version]=$(echo "$java_version_output" | head -n1 | grep -o '"[^"]*"' | tr -d '"' || echo "Unknown")
     JAVA_INFO[vendor]=$(echo "$java_version_output" | grep -iE "openjdk|oracle|azul|amazon" | head -n1 || echo "Unknown")
     JAVA_INFO[home]=$(dirname $(dirname $(readlink -f "$java_cmd" 2>/dev/null)) 2>/dev/null || echo "Unknown")
@@ -178,15 +171,28 @@ get_java_info() {
   fi
 }
 
+# --- Safe network info ---
 get_network_info() {
   NETWORK_INFO[hostname]=$(hostname 2>/dev/null || echo "Unknown")
-  NETWORK_INFO[internal_ip]=$(ip route get 1.1.1.1 2>/dev/null | awk '{print $7; exit}' || echo "Unknown")
-  NETWORK_INFO[external_ip]=$(timeout 3 curl -s --max-time 2 ifconfig.me 2>/dev/null || echo "Unknown")
-  local interfaces
-  interfaces=$(ip -br addr show 2>/dev/null | awk '$2=="UP" && $3!~/^127/ {printf "%s(%s) ", $1, $3}' || echo "None")
+
+  NETWORK_INFO[internal_ip]="Unknown"
+  if command -v ip >/dev/null 2>&1; then
+    NETWORK_INFO[internal_ip]=$(ip route get 1.1.1.1 2>/dev/null | awk '{print $7; exit}' || echo "Unknown")
+  fi
+
+  NETWORK_INFO[external_ip]="Unknown"
+  if command -v curl >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+    NETWORK_INFO[external_ip]=$(timeout 3 curl -s --max-time 2 ifconfig.me 2>/dev/null || echo "Unknown")
+  fi
+
+  local interfaces="None"
+  if command -v ip >/dev/null 2>&1; then
+    interfaces=$(ip -br addr show 2>/dev/null | awk '$2=="UP" && $3!~/^127/ {printf "%s(%s) ", $1, $3}' || echo "None")
+  fi
   NETWORK_INFO[interfaces]=${interfaces% }
 }
 
+# --- Container info ---
 get_container_info() {
   if [[ -f /.dockerenv || -f /.dockerinit ]]; then
     CONTAINER_INFO[type]="Docker"
@@ -200,66 +206,6 @@ get_container_info() {
   fi
 
   CONTAINER_INFO[name]=$(hostname 2>/dev/null || echo "Unknown")
-}
-
-validate_system() {
-  local errors=0 warnings=0
-
-  for dir in /home/container /tmp; do
-    [[ ! -d "$dir" ]] && STARTUP_ERRORS+=("Missing critical directory: $dir") && ((errors++))
-  done
-
-  local disk_pct=${SYSTEM_INFO[disk_pct]:-0}
-  [[ $disk_pct -gt 95 ]] && { STARTUP_ERRORS+=("Critical disk space usage: ${disk_pct}%"); ((errors++)); }
-  [[ $disk_pct -gt 90 && $disk_pct -le 95 ]] && { STARTUP_WARNINGS+=("High disk space usage: ${disk_pct}%"); ((warnings++)); }
-
-  local mem_pct=${SYSTEM_INFO[mem_pct]:-0}
-  [[ $mem_pct -gt 95 ]] && { STARTUP_ERRORS+=("Critical memory usage: ${mem_pct}%"); ((errors++)); }
-  [[ $mem_pct -gt 90 && $mem_pct -le 95 ]] && { STARTUP_WARNINGS+=("High memory usage: ${mem_pct}%"); ((warnings++)); }
-
-  local load_avg=${SYSTEM_INFO[load_avg]:-0}
-  local load_threshold=$((${SYSTEM_INFO[cpu_cores]:-1} * 2))
-  if (( $(echo "$load_avg > $load_threshold" | bc -l 2>/dev/null || echo 0) )); then
-    STARTUP_WARNINGS+=("High system load: $load_avg (threshold: $load_threshold)")
-    ((warnings++))
-  fi
-
-  return $((errors > 0 ? 1 : 0))
-}
-
-validate_environment() {
-  local required_vars=("PATH" "HOME")
-  local missing_vars=()
-
-  for var in "${required_vars[@]}"; do
-    [[ -z "${!var:-}" ]] && missing_vars+=("$var")
-  done
-
-  [[ ${#missing_vars[@]} -gt 0 ]] && STARTUP_WARNINGS+=("Missing environment variables: ${missing_vars[*]}")
-  [[ -z "${STARTUP:-}" ]] && STARTUP_ERRORS+=("No STARTUP command defined") && return 1
-  return 0
-}
-
-display_header() {
-  local width=60
-  local header="Container Management System v$SCRIPT_VERSION"
-  local padding=$(((width - ${#header}) / 2))
-
-  if [[ "$IS_TTY" == true ]]; then
-    printf "${COLORS[BLUE]}┌%${width}s┐${COLORS[RESET]}\n" | tr ' ' '─'
-    printf "${COLORS[BLUE]}│${COLORS[RESET]}%${padding}s${COLORS[CYAN]}%s${COLORS[RESET]}%${padding}s${COLORS[BLUE]}│${COLORS[RESET]}\n" "" "$header" ""
-    printf "${COLORS[BLUE]}├%${width}s┤${COLORS[RESET]}\n" | tr ' ' '─'
-    printf "${COLORS[BLUE]}│${COLORS[RESET]} ${COLORS[YELLOW]}ID:${COLORS[RESET]} %-15s ${COLORS[YELLOW]}Type:${COLORS[RESET]} %-10s ${COLORS[YELLOW]}Uptime:${COLORS[RESET]} %-15s ${COLORS[BLUE]}│${COLORS[RESET]}\n" \
-      "${CONTAINER_INFO[id]:0:15}" \
-      "${CONTAINER_INFO[type]:0:10}" \
-      "${SYSTEM_INFO[uptime]:0:15}"
-    printf "${COLORS[BLUE]}└%${width}s┘${COLORS[RESET]}\n" | tr ' ' '─'
-  else
-    echo "============================================================="
-    echo " $header"
-    echo " ID: ${CONTAINER_INFO[id]} | Type: ${CONTAINER_INFO[type]} | Uptime: ${SYSTEM_INFO[uptime]}"
-    echo "============================================================="
-  fi
 }
 
 collect_all_info() {
@@ -286,31 +232,22 @@ main() {
   check_tty
 
   log_message "INFO" "Starting container initialization (v$SCRIPT_VERSION)"
-
   collect_all_info
-
-  log_message "INFO" "Validating system environment..."
-  validate_environment || log_message "ERROR" "Environment validation failed"
-  validate_system || log_message "ERROR" "System validation failed"
-
-  if [[ "$VERBOSE_MODE" == true ]]; then
-    clear 2>/dev/null || true
-    display_header
-  fi
-
   flush_log_buffer
 
-  if [[ ${#STARTUP_ERRORS[@]} -gt 0 ]]; then
-    log_message "ERROR" "Critical errors detected during startup validation"
-    [[ "$IS_TTY" == true ]] && echo -e "\n${COLORS[RED]}❌ Critical errors detected. Startup aborted.${COLORS[RESET]}"
+  STARTUP_COMMAND="${STARTUP:-}"
+  if [[ -z "$STARTUP_COMMAND" ]]; then
+    log_message "ERROR" "No startup command specified"
     exit 1
   fi
 
-  STARTUP_COMMAND="${STARTUP:-}"
-  [[ -n "$STARTUP_COMMAND" ]] && exec $STARTUP_COMMAND || {
-    log_message "ERROR" "No startup command specified"
+  [[ ${#STARTUP_ERRORS[@]} -gt 0 ]] && {
+    log_message "ERROR" "Critical errors detected, aborting startup"
     exit 1
   }
+
+  log_message "INFO" "Launching application: $STARTUP_COMMAND"
+  exec $STARTUP_COMMAND
 }
 
 trap 'echo -e "\n${COLORS[YELLOW]}Received signal, shutting down...${COLORS[RESET]}"; flush_log_buffer; exit 130' INT TERM
