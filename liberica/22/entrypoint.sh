@@ -22,8 +22,16 @@ CPU_CORES=$(command -v nproc >/dev/null 2>&1 && nproc || echo 0)
 KERNEL=$(uname -r || echo "unknown")
 
 # ===== Startup command =====
-: "${STARTUP:=echo 'No startup command provided'}"  # Default if undefined
+# Replace placeholders
+: "${SERVER_MEMORY:=1024}"        # default 1GB
+: "${SERVER_JARFILE:=purpur.jar}" # default jar
+STARTUP=$(echo "$STARTUP" | sed -e "s/{{SERVER_MEMORY}}/$SERVER_MEMORY/" -e "s/{{SERVER_JARFILE}}/$SERVER_JARFILE/")
 
+# Check if jar exists
+if [[ ! -f "$SERVER_JARFILE" ]]; then
+    echo -e "${RED}✗ Error: JAR file '$SERVER_JARFILE' not found in $(pwd)${RESET}"
+    exit 1
+fi
 # ===== Loading animation =====
 loading_indicator() {
     local msg="$1"; local duration="${2:-2}"
