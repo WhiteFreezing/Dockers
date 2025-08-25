@@ -22,7 +22,7 @@ declare VERBOSE_MODE=false
 # Logging with buffer and safe fallback
 LOG_BUFFER=""
 log_to_buffer() {
-  LOG_BUFFER+="$1\n"
+  LOG_BUFFER+="\$1\n"
 }
 
 flush_log_buffer() {
@@ -58,8 +58,8 @@ check_tty() {
 }
 
 spinner() {
-  local pid=$1
-  local message=$2
+  local pid=\$1
+  local message=\$2
   local delay=0.1
   local spin_chars='|/-\'
 
@@ -90,7 +90,7 @@ spinner() {
 }
 
 progress_bar() {
-  local progress=$1
+  local progress=\$1
   local width=${2:-40}
   [[ "$IS_TTY" != true ]] && { echo -n "[${progress}%] "; return; }
   local filled=$((progress * width / 100))
@@ -102,8 +102,8 @@ progress_bar() {
 }
 
 log_message() {
-  local level=$1
-  local message=$2
+  local level=\$1
+  local message=\$2
   local timestamp
   timestamp=$(date +"%Y-%m-%d %H:%M:%S")
   local color="${COLORS[$level]:-}"
@@ -120,8 +120,15 @@ log_message() {
 
 # --- Safe system info ---
 get_system_info() {
+  log_message "DEBUG" "Starting get_system_info"
+
+  if [[ ! -f /proc/meminfo ]]; then
+    log_message "ERROR" "/proc/meminfo not found"
+    return 1
+  fi
+
   local mem_info
-  mem_info=$(awk '/^MemTotal:|^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)
+  mem_info=$(awk '/^MemTotal:|^MemAvailable:/ {print \$2}' /proc/meminfo ) # Odstránené &>/dev/null
   if [[ -n "$mem_info" ]]; then
     local mem_values=($mem_info)
     SYSTEM_INFO[mem_total]=$(( ${mem_values[0]:-0}/1024 ))
@@ -130,12 +137,19 @@ get_system_info() {
     SYSTEM_INFO[mem_pct]=$(( SYSTEM_INFO[mem_total] > 0 ? SYSTEM_INFO[mem_used] * 100 / SYSTEM_INFO[mem_total] : 0 ))
   fi
 
-  SYSTEM_INFO[cpu_cores]=$(nproc 2>/dev/null || echo 1)
-  SYSTEM_INFO[cpu_model]=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || echo "Unknown")
-  SYSTEM_INFO[load_avg]=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo "0")
+  SYSTEM_INFO[cpu_cores]=$(nproc ) # Odstránené &>/dev/null
+  log_message "DEBUG" "nproc returned: ${SYSTEM_INFO[cpu_cores]}"
+  SYSTEM_INFO[cpu_model]=$(awk -F': ' '/^model name/ {print \$2; exit}' /proc/cpuinfo ) # Odstránené &>/dev/null
+  log_message "DEBUG" "cpu_model awk returned: ${SYSTEM_INFO[cpu_model]}"
+  SYSTEM_INFO[load_avg]=$(cut -d' ' -f1 /proc/loadavg ) # Odstránené &>/dev/null
+    log_message "DEBUG" "load_avg cut returned: ${SYSTEM_INFO[load_avg]}"
 
   local disk_info
-  disk_info=$(df -k / 2>/dev/null | awk 'NR==2 {print $2, $3, $4, $5}')
+  disk_info=$(df -k /  | awk 'NR==2 {print \$2, \$3, \$4, \$5}') # Odstránené &>/dev/null
+  if [[ $? -ne 0 ]]; then
+    log_message "ERROR" "df -k / failed"
+    return 1
+  fi
   if [[ -n "$disk_info" ]]; then
     local disk_values=($disk_info)
     SYSTEM_INFO[disk_total]=${disk_values[0]:-0}
@@ -144,12 +158,16 @@ get_system_info() {
     SYSTEM_INFO[disk_pct]=${disk_values[3]%?}
   fi
 
-  SYSTEM_INFO[uptime]=$(uptime -p 2>/dev/null | sed 's/up //' || echo "Unknown")
-  SYSTEM_INFO[kernel]=$(uname -r 2>/dev/null || echo "Unknown")
+  SYSTEM_INFO[uptime]=$(uptime -p  | sed 's/up //' || echo "Unknown") # Odstránené &>/dev/null
+  log_message "DEBUG" "uptime returned: ${SYSTEM_INFO[uptime]}"
+  SYSTEM_INFO[kernel]=$(uname -r ) # Odstránené &>/dev/null
+  log_message "DEBUG" "uname -r returned: ${SYSTEM_INFO[kernel]}"
+  log_message "DEBUG" "Finished get_system_info"
 }
 
 # --- Safe Java info ---
 get_java_info() {
+  log_message "DEBUG" "Starting get_java_info"
   local java_cmd
   java_cmd=$(command -v java 2>/dev/null || true)
 
@@ -169,15 +187,17 @@ get_java_info() {
     JAVA_INFO[home]="N/A"
     STARTUP_ERRORS+=("Java is not installed")
   fi
+  log_message "DEBUG" "Finished get_java_info"
 }
 
 # --- Safe network info ---
 get_network_info() {
+  log_message "DEBUG" "Starting get_network_info"
   NETWORK_INFO[hostname]=$(hostname 2>/dev/null || echo "Unknown")
 
   NETWORK_INFO[internal_ip]="Unknown"
   if command -v ip >/dev/null 2>&1; then
-    NETWORK_INFO[internal_ip]=$(ip route get 1.1.1.1 2>/dev/null | awk '{print $7; exit}' || echo "Unknown")
+    NETWORK_INFO[internal_ip]=$(ip route get 1.1.1.1 2>/dev/null | awk '{print \$7; exit}' || echo "Unknown")
   fi
 
   NETWORK_INFO[external_ip]="Unknown"
@@ -187,13 +207,15 @@ get_network_info() {
 
   local interfaces="None"
   if command -v ip >/dev/null 2>&1; then
-    interfaces=$(ip -br addr show 2>/dev/null | awk '$2=="UP" && $3!~/^127/ {printf "%s(%s) ", $1, $3}' || echo "None")
+    interfaces=$(ip -br addr show 2>/dev/null | awk '$2=="UP" && \$3!~/^127/ {printf "%s(%s) ", \$1, \$3}' || echo "None")
   fi
   NETWORK_INFO[interfaces]=${interfaces% }
+  log_message "DEBUG" "Finished get_network_info"
 }
 
 # --- Container info ---
 get_container_info() {
+  log_message "DEBUG" "Starting get_container_info"
   if [[ -f /.dockerenv || -f /.dockerinit ]]; then
     CONTAINER_INFO[type]="Docker"
     CONTAINER_INFO[id]=$(awk -F'/' '/docker/ {print substr($NF,1,12); exit}' /proc/self/cgroup 2>/dev/null || echo "Unknown")
@@ -206,6 +228,7 @@ get_container_info() {
   fi
 
   CONTAINER_INFO[name]=$(hostname 2>/dev/null || echo "Unknown")
+  log_message "DEBUG" "Finished get_container_info"
 }
 
 collect_all_info() {
