@@ -145,7 +145,7 @@ get_system_info() {
   fi
 
   SYSTEM_INFO[uptime]=$(uptime -p 2>/dev/null | sed 's/up //' || echo "Unknown")
-  SYSTEM_INFO[kernel)=$(uname -r 2>/dev/null || echo "Unknown")
+  SYSTEM_INFO[kernel]=$(uname -r 2>/dev/null || echo "Unknown")
 }
 
 # --- Safe Java info ---
