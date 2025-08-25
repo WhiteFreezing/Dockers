@@ -234,20 +234,28 @@ get_container_info() {
 collect_all_info() {
   get_system_info &
   local sys_pid=$!
+  log_message "DEBUG" "sys_pid: $sys_pid"
+  [[ -z "$sys_pid" || "$sys_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_system_info"
 
   get_java_info &
   local java_pid=$!
+   log_message "DEBUG" "java_pid: $java_pid"
+  [[ -z "$java_pid" || "$java_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_java_info"
 
   get_network_info &
   local net_pid=$!
+   log_message "DEBUG" "net_pid: $net_pid"
+  [[ -z "$net_pid" || "$net_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_network_info"
 
   get_container_info &
   local cont_pid=$!
+   log_message "DEBUG" "cont_pid: $cont_pid"
+  [[ -z "$cont_pid" || "$cont_pid" -eq 0 ]] && log_message "ERROR" "Failed to start get_container_info"
 
-  spinner $sys_pid "Gathering system information"
-  spinner $java_pid "Checking Java runtime"
-  spinner $net_pid "Collecting network information"
-  spinner $cont_pid "Detecting container environment"
+  [[ -n "$sys_pid" ]] && spinner "$sys_pid" "Gathering system information" || log_message "WARNING" "Skipping system info spinner"
+  [[ -n "$java_pid" ]] && spinner "$java_pid" "Checking Java runtime" || log_message "WARNING" "Skipping java info spinner"
+  [[ -n "$net_pid" ]] && spinner "$net_pid" "Collecting network information" || log_message "WARNING" "Skipping network info spinner"
+  [[ -n "$cont_pid" ]] && spinner "$cont_pid" "Detecting container environment" || log_message "WARNING" "Skipping container info spinner"
 }
 
 main() {
