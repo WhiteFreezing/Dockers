@@ -6,17 +6,14 @@ cd /home/container || { echo -e "\033[0;91m❌\033[0m Failed to change directory
 # ============================================================================
 # ENTERPRISE CONTAINER INITIALIZATION FRAMEWORK
 # ============================================================================
-# Version 4.2.0 | Optimized for production environments
+# Version 4.3.0 | Fixed for bc-free memory calculations
 # ============================================================================
 
 # Terminal detection
 IS_TTY=false
 [[ -t 1 ]] && IS_TTY=true
 
-# ============================================================================
-# COLORS AND ICONS
-# ============================================================================
-
+# Colors
 declare -A COLORS=(
     [primary]='\033[38;5;39m'
     [secondary]='\033[38;5;33m'
@@ -31,26 +28,18 @@ declare -A COLORS=(
     [reset]='\033[0m'
 )
 
+# Icons
 declare -A ICONS=(
     [success]='✓'
     [warning]='⚠'
     [error]='✗'
     [info]='ℹ'
-    [container]='⬢'
-    [server]='⚡'
-    [cpu]='⚙'
-    [memory]='⛁'
-    [disk]='⛃'
-    [network]='🌐'
-    [java]='☕'
-    [clock]='⏱'
-    [check]='✔'
     [spinner]='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
     [progress_fill]='█'
     [progress_empty]='░'
 )
 
-# Color helper
+# Colorize function
 colorize() {
     local style=$1
     local text=$2
@@ -61,25 +50,20 @@ colorize() {
     fi
 }
 
-# ============================================================================
-# LOGGING
-# ============================================================================
-
+# Logging
 log() {
     local level=$1
     local message=$2
     local timestamp
     timestamp=$(date +"%Y-%m-%d %H:%M:%S")
-
     local icon color
     case $level in
-        INFO)    icon="${ICONS[info]}"; color="info" ;;
-        SUCCESS) icon="${ICONS[success]}"; color="success" ;;
-        WARNING) icon="${ICONS[warning]}"; color="warning" ;;
-        ERROR)   icon="${ICONS[error]}"; color="danger" ;;
-        *)       icon=""; color="text" ;;
+        "INFO")    icon="${ICONS[info]}"; color="info" ;;
+        "SUCCESS") icon="${ICONS[success]}"; color="success" ;;
+        "WARNING") icon="${ICONS[warning]}"; color="warning" ;;
+        "ERROR")   icon="${ICONS[error]}"; color="danger" ;;
+        *)         icon=""; color="text" ;;
     esac
-
     if $IS_TTY; then
         echo -e "$(colorize $color "$icon") $(colorize dim "[$timestamp]") $(colorize $color "$message")"
     else
@@ -87,97 +71,76 @@ log() {
     fi
 }
 
-# ============================================================================
-# LOADING INDICATOR
-# ============================================================================
-
+# Loading indicator
 loading_indicator() {
     local message="$1"
     local duration="${2:-2}"
     local start_time=$SECONDS
-
     if ! $IS_TTY; then
         log "INFO" "$message"
         sleep $duration
         return
     fi
-
     local i=0
     local frames=(${ICONS[spinner]})
     local frame_count=${#frames[@]}
-
     printf "$(colorize info "${frames[0]}") $(colorize text "$message")"
-
     while (( SECONDS - start_time < duration )); do
         i=$(( (i + 1) % frame_count ))
         printf "\r$(colorize info "${frames[$i]}") $(colorize text "$message")"
         sleep 0.08
     done
-
     printf "\r$(colorize success "${ICONS[success]}") $(colorize text "$message")\n"
 }
 
-# ============================================================================
-# PROGRESS BAR
-# ============================================================================
-
+# Progress bar
 progress_bar() {
     local value=$1
-    local max=${2:-100}
+    (( value < 0 )) && value=0
+    (( value > 100 )) && value=100
     local width=28
-    local filled=$((value * width / max))
+    local filled=$((value * width / 100))
     local empty=$((width - filled))
-
-    (( value > max )) && value=$max
-    (( filled > width )) && filled=$width
-
     local color
-    if (( value < 75 )); then
-        color="success"
-    elif (( value < 90 )); then
-        color="warning"
-    else
-        color="danger"
-    fi
-
+    if (( value < 75 )); then color="success"
+    elif (( value < 90 )); then color="warning"
+    else color="danger"; fi
     local bar="["
     (( filled > 0 )) && bar+=$(printf "%${filled}s" | tr ' ' "${ICONS[progress_fill]}")
     (( empty > 0 )) && bar+=$(printf "%${empty}s" | tr ' ' "${ICONS[progress_empty]}")
-    bar+="] $(colorize $color "%3d%%" $value)"
-
+    bar+="] $(colorize $color "${value}%%")"
     echo "$bar"
 }
 
-# ============================================================================
-# SYSTEM DIAGNOSTICS
-# ============================================================================
-
+# System diagnostics
 get_system_diagnostics() {
-    local mem_total mem_avail mem_used mem_pct
-    mem_total=$(awk '/MemTotal:/ {printf "%.1f", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)
-    mem_avail=$(awk '/MemAvailable:/ {printf "%.1f", $2/1048576}' /proc/meminfo 2>/dev/null || echo 0)
-    mem_used=$(printf "%.1f" $(bc -l <<< "$mem_total - $mem_avail") 2>/dev/null || echo 0)
-    mem_pct=$(printf "%d" $(bc -l <<< "($mem_used / $mem_total) * 100") 2>/dev/null || echo 0)
+    # Memory
+    mem_total_kb=$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+    mem_avail_kb=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+    mem_total=$((mem_total_kb / 1024))
+    mem_avail=$((mem_avail_kb / 1024))
+    mem_used=$((mem_total - mem_avail))
+    mem_pct=$(( mem_total > 0 ? mem_used * 100 / mem_total : 0 ))
 
-    local cpu_cores cpu_model load_avg
+    # CPU
     cpu_cores=$(nproc 2>/dev/null || echo 0)
-    cpu_model=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null | cut -c1-35 || echo "Unknown")
+    cpu_model=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null | head -1 || echo "Unknown")
     load_avg=$(awk '{printf "%.2f", $1}' /proc/loadavg 2>/dev/null || echo "0.00")
 
-    local disk_total disk_used disk_avail disk_pct
+    # Disk
     read -r disk_total disk_used disk_avail disk_pct_str <<< "$(df -BG / 2>/dev/null | awk 'NR==2 {print $2,$3,$4,$5}' || echo "0G 0G 0G 0%")"
     disk_pct=${disk_pct_str//[^0-9]/}
 
-    local internal_ip container_id uptime kernel
-    internal_ip=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{print $7; exit}' || hostname -i || echo "127.0.0.1")
+    # Network & system
+    internal_ip=$(ip -4 route get 8.8.8.8 2>/dev/null | awk '{print $7; exit}' || echo "127.0.0.1")
     container_id=$(hostname 2>/dev/null | cut -c1-12 || echo "Unknown")
     uptime=$(uptime -p 2>/dev/null | sed 's/^up //g' || echo "Unknown")
     kernel=$(uname -r 2>/dev/null || echo "Unknown")
 
-    local java_version java_vendor
+    # Java
     if command -v java >/dev/null 2>&1; then
-        java_version=$(java -version 2>&1 | grep "version" | awk '{print $3}' | tr -d '"')
-        java_vendor=$(java -version 2>&1 | grep -i "vendor" | awk -F': ' '{print $2}')
+        java_version=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}')
+        java_vendor=$(java -version 2>&1 | head -n1 | xargs)
     else
         java_version="N/A"
         java_vendor="N/A"
@@ -193,86 +156,82 @@ Java:    Version: $java_version, Vendor: $java_vendor
 EOF
 }
 
-# ============================================================================
-# ENVIRONMENT VALIDATION
-# ============================================================================
-
+# Validate environment
 validate_environment() {
     local status=0
-
-    [[ ! -d "/home/container" ]] && { log "ERROR" "Missing /home/container"; status=1; }
-    [[ ! -d "/tmp" ]] && { log "ERROR" "Missing /tmp"; status=1; }
-
-    local disk_pct mem_pct
+    # Disk check
     disk_pct=$(df / 2>/dev/null | awk 'NR==2 {print $5}' | tr -d '% ')
-    mem_pct=$(awk '/MemAvailable:/ {printf "%.0f", 100 * $3 / $2}' /proc/meminfo 2>/dev/null || echo 0)
+    (( disk_pct > 90 )) && { log "ERROR" "Disk usage critical: ${disk_pct}%"; status=1; }
+    (( disk_pct > 80 && disk_pct <= 90 )) && log "WARNING" "High disk usage: ${disk_pct}%"
 
-    (( disk_pct > 90 )) && log "ERROR" "Disk usage critical: ${disk_pct}%" && status=1
-    (( disk_pct > 80 && disk_pct <= 90 )) && log "WARNING" "Disk usage high: ${disk_pct}%"
-
-    (( mem_pct > 90 )) && log "ERROR" "Memory usage critical: ${mem_pct}%" && status=1
-    (( mem_pct > 80 && mem_pct <= 90 )) && log "WARNING" "Memory usage high: ${mem_pct}%"
-
+    # Memory check
+    mem_total_kb=$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+    mem_avail_kb=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+    mem_used=$(( (mem_total_kb - mem_avail_kb) * 100 / mem_total_kb ))
+    (( mem_used > 90 )) && { log "ERROR" "Memory usage critical: ${mem_used}%"; status=1; }
+    (( mem_used > 80 && mem_used <= 90 )) && log "WARNING" "High memory usage: ${mem_used}%"
     return $status
 }
 
-# ============================================================================
-# STARTUP SEQUENCE
-# ============================================================================
+# =================== STARTUP SEQUENCE ===================
 
-# Header
 if $IS_TTY; then
     clear
-    HEADER=$(cat <<'EOF'
- ██████╗  ██████╗ ██╗      ██╗   ██╗
-██╔═══██╗██╔═══██╗██║      ██║   ██║
-██║   ██║██║   ██║██║      ██║   ██║
-██║   ██║██║   ██║██║      ██║   ██║
-╚██████╔╝╚██████╔╝███████╗╚██████╔╝
- ╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝
-EOF
-)
-    colorize bold "$HEADER"
+    # Top double border
+    echo -e "\033[1;32m╔════════════════════════════════════════════════════════════════════════╗\033[0m"
+    echo -e "\033[1;32m║ ⚡⚡⚡ ENTERPRISE CONTAINER FRAMEWORK v4.3.0 ⚡⚡⚡                        ║\033[0m"
+    echo -e "\033[1;32m╠════════════════════════════════════════════════════════════════════════╣\033[0m"
+
+    # Dynamic system info
+    echo -e "\033[1;36m║ User: $(whoami)\033[0m\033[1;33m | Host: $(hostname)\033[0m\033[1;36m | Date: $(date +'%Y-%m-%d %H:%M:%S')\033[0m\033[1;36m                        ║\033[0m"
+    echo -e "\033[1;36m║ Container ID: $(hostname | cut -c1-12)\033[0m\033[1;33m | Kernel: $(uname -r)\033[0m\033[1;36m | Uptime: $(uptime -p)\033[0m\033[1;36m                  ║\033[0m"
+    
+    # Optional system stats placeholders
+    echo -e "\033[1;35m║ Memory: 0 MB / 0 MB  | CPU: 0% | Disk: 0% | Network: 0.0.0.0                        ║\033[0m"
+    
+    # Middle separator
+    echo -e "\033[1;32m╠════════════════════════════════════════════════════════════════════════╣\033[0m"
+
+    # Motivational message / extra info
+    echo -e "\033[1;33m║ 🚀 Container is booting up. Prepare for a lightning-fast startup! ⚡         ║\033[0m"
+    echo -e "\033[1;33m║ 🔧 Logs redirected to /tmp/container_startup.log                               ║\033[0m"
+    
+    # Bottom border
+    echo -e "\033[1;32m╚════════════════════════════════════════════════════════════════════════╝\033[0m"
     echo ""
 fi
 
 loading_indicator "Initializing Enterprise Container Framework..." 3
 
-# Diagnostics
 log "INFO" "Collecting system diagnostics..."
 SYSTEM_INFO=$(get_system_diagnostics)
 
-# Validation
 log "INFO" "Validating container environment..."
 validate_environment
-VALIDATION_STATUS=$?
-[[ $VALIDATION_STATUS -ne 0 ]] && log "ERROR" "Environment validation failed." && exit 1
+(( $? != 0 )) && { log "ERROR" "Environment validation failed"; exit 1; }
 
-# Display diagnostics
 log "INFO" "System Information:"
 echo "$SYSTEM_INFO"
 
-# Health metrics
 log "INFO" "System Health Metrics:"
-mem_pct=$(awk '/MemAvailable:/ {printf "%.0f", 100 * $3 / $2}' /proc/meminfo 2>/dev/null || echo 0)
-disk_pct=$(df / 2>/dev/null | awk 'NR==2 {print $5}' | tr -d '% ')
-echo "$(progress_bar $mem_pct 100) Memory Usage"
-echo "$(progress_bar $disk_pct 100) Disk Usage"
+echo "$(progress_bar $mem_used) Memory Usage"
+echo "$(progress_bar $disk_pct) Disk Usage"
 
-# Execute startup
 log "INFO" "Executing startup command..."
 log "INFO" "Startup command: $STARTUP"
 log "INFO" "Working directory: $(pwd)"
-STARTUP_LOG="/tmp/container_startup.log"
-log "INFO" "Redirecting startup output to $STARTUP_LOG"
 
+STARTUP_LOG="/tmp/container_startup.log"
+log "INFO" "Redirecting output to $STARTUP_LOG"
+
+# Run server
 eval "$STARTUP" &> "$STARTUP_LOG"
 
 if $IS_TTY; then
     log "INFO" "Tailing startup log..."
     tail -f "$STARTUP_LOG"
 else
-    log "INFO" "Startup running in background. Check $STARTUP_LOG"
+    log "INFO" "Startup process running in background. Check $STARTUP_LOG for output."
 fi
 
 exit 0
