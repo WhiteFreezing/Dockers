@@ -24,7 +24,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANGUAGE=C.UTF-8 \
     TZ=Etc/UTC \
     USER=container \
-    HOME=/home/container
+    HOME=/home/container \
+    IMAGE_VENDOR=${VENDOR} \
+    IMAGE_JAVA_VERSION=${JAVA_VERSION}
 
 # All four upstream images are Debian/Ubuntu-derived OR Amazon Linux 2/2023.
 # Detect at build time and use the right package manager. Pin nothing here that

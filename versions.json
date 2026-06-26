@@ -7,7 +7,8 @@
       "description": "TCK-certified OpenJDK, the de-facto reference build (most popular for Minecraft).",
       "url": "https://adoptium.net",
       "image": "eclipse-temurin:{version}-jre-jammy",
-      "versions": ["8", "11", "17", "21", "23", "24", "25"]
+      "versions": ["8", "11", "17", "21"],
+      "_note": "Eclipse Temurin publishes -jre-jammy only for LTS releases. Non-LTS (23, 24, 25 etc.) ship -jdk-jammy only; switch the template if you need them."
     },
 
     "corretto": {
@@ -15,7 +16,8 @@
       "description": "Amazon's free OpenJDK build. AWS-style stability + quarterly security patches.",
       "url": "https://aws.amazon.com/corretto/",
       "image": "amazoncorretto:{version}",
-      "versions": ["8", "11", "17", "21", "24", "25"]
+      "versions": ["8", "11", "17", "21"],
+      "_note": "Corretto's Docker Hub repo carries LTS-only major version tags."
     },
 
     "liberica": {
@@ -62,8 +64,9 @@
       "title": "SAP Machine",
       "description": "SAP's OpenJDK fork; conservative, well-tested for enterprise loads.",
       "url": "https://sap.github.io/SapMachine/",
-      "image": "sapmachine:{version}-jre-headless",
-      "versions": ["11", "17", "21", "24", "25"]
+      "image": "sapmachine:{version}",
+      "versions": ["17", "21"],
+      "_note": "Upstream SapMachine images: tag is just the major version; -jre-headless variants exist only for some versions."
     },
 
     "dragonwell": {
@@ -71,7 +74,8 @@
       "description": "Adds JWarmup, Wisp coroutines, ElasticHeap. Niche but powerful for high-concurrency proxies.",
       "url": "https://github.com/alibaba/dragonwell8",
       "image": "dragonwell/dragonwell:{version}",
-      "versions": ["8", "11", "17", "21"]
+      "versions": ["11", "17"],
+      "_note": "Dragonwell 8 / 21 published under different image names; sticking to the LTS majors that match the dragonwell/dragonwell tag pattern."
     }
   },
 

@@ -1,0 +1,35 @@
+{
+    "_comment": "Generic Node.js application egg — Discord bots, Telegram bots, Express APIs, anything that runs `node index.js`. Auto-installs deps on first boot via the entrypoint.",
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Node.js application",
+    "author": "whitefreezing@gmail.com",
+    "description": "Generic Node.js runtime for bots and small services. Clones a git repo on install, installs deps on first start (npm / yarn / pnpm auto-detected).",
+    "features": ["pid_limit"],
+    "docker_images": {
+        "ghcr.io\/whitefreezing\/nodejs:22": "ghcr.io\/whitefreezing\/nodejs:22",
+        "ghcr.io\/whitefreezing\/nodejs:20": "ghcr.io\/whitefreezing\/nodejs:20",
+        "ghcr.io\/whitefreezing\/nodejs:18": "ghcr.io\/whitefreezing\/nodejs:18"
+    },
+    "file_denylist": [],
+    "startup": "node {{ENTRYPOINT_FILE}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"Ready\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!\/bin\/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends git ca-certificates\ncd \/mnt\/server\n\nif [ -n \"${GIT_REPO}\" ] && [ ! -d .git ]; then\n  echo \"[install] cloning ${GIT_REPO}\"\n  git clone --depth 1 --branch \"${GIT_BRANCH:-main}\" \"${GIT_REPO}\" .\nelif [ -d .git ] && [ -n \"${GIT_REPO}\" ]; then\n  echo \"[install] git pull\"\n  git fetch --depth 1 origin \"${GIT_BRANCH:-main}\"\n  git reset --hard \"origin\/${GIT_BRANCH:-main}\"\nfi\n\necho \"[install] done — entrypoint will auto-install deps on first boot\"\n",
+            "container": "ghcr.io\/parkervcp\/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "Git repo (optional)", "description": "https or ssh URL to clone, e.g. https://github.com/you/bot.git", "env_variable": "GIT_REPO", "default_value": "", "user_viewable": true, "user_editable": true, "rules": "nullable|string", "field_type": "text" },
+        { "name": "Git branch", "description": "Branch to deploy", "env_variable": "GIT_BRANCH", "default_value": "main", "user_viewable": true, "user_editable": true, "rules": "nullable|string", "field_type": "text" },
+        { "name": "Entry file", "description": "e.g. index.js, src/main.js, dist/server.js", "env_variable": "ENTRYPOINT_FILE", "default_value": "index.js", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "Auto-install deps", "description": "Run install on first boot if node_modules missing (1=yes, 0=no)", "env_variable": "AUTO_INSTALL", "default_value": "1", "user_viewable": true, "user_editable": true, "rules": "required|in:0,1", "field_type": "text" }
+    ]
+}

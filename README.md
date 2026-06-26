@@ -1,14 +1,24 @@
-# `whitefreezing/java` — Minecraft-ready Java runtimes for Pterodactyl
+# `whitefreezing/Dockers` — Pterodactyl-ready container images
 
 [![build-and-push](https://github.com/WhiteFreezing/Dockers/actions/workflows/build.yml/badge.svg)](https://github.com/WhiteFreezing/Dockers/actions/workflows/build.yml)
+[![build-stacks](https://github.com/WhiteFreezing/Dockers/actions/workflows/build-stacks.yml/badge.svg)](https://github.com/WhiteFreezing/Dockers/actions/workflows/build-stacks.yml)
 [![lint](https://github.com/WhiteFreezing/Dockers/actions/workflows/lint.yml/badge.svg)](https://github.com/WhiteFreezing/Dockers/actions/workflows/lint.yml)
-[![GHCR](https://ghcr-badge.egpl.dev/whitefreezing/java/tags?color=%2344cc11&ignore=latest&n=4&label=tags&trim=)](https://github.com/WhiteFreezing/Dockers/pkgs/container/java)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Multi-arch (`linux/amd64`, `linux/arm64`) OCI images for running Minecraft
-servers and proxies under [Pterodactyl Wings](https://pterodactyl.io) — or
-anywhere else you'd run a JVM. **9 vendors × the right Java versions = 46
-images**, all built, signed and pushed weekly to GHCR.
+Multi-arch (`linux/amd64`, `linux/arm64`) OCI images for running **Minecraft
+servers + Node.js apps + Python apps** under [Pterodactyl Wings](https://pterodactyl.io)
+— or anywhere else. Three GHCR packages, signed in CI with cosign, weekly
+rebuilds for CVE rollup:
+
+| Package                                | What it is                                                | Versions                              |
+|----------------------------------------|-----------------------------------------------------------|---------------------------------------|
+| `ghcr.io/whitefreezing/java`           | Minecraft-ready JVMs (9 vendors)                          | 36 images (LTS × all vendors)         |
+| `ghcr.io/whitefreezing/nodejs`         | Node.js runtime with pnpm + yarn pre-installed            | 18, 20, 22, 24                        |
+| `ghcr.io/whitefreezing/python`         | Python with pip + pipx + uv pre-installed                 | 3.11, 3.12, 3.13                      |
+
+Plus **8 ready-to-import Pterodactyl eggs** in `examples/pterodactyl/`:
+Paper, Purpur, Velocity, Fabric, Forge, NeoForge, Waterfall, Node.js bot,
+Python bot.
 
 ---
 
@@ -78,17 +88,49 @@ also get a date variant (`adoptium-21-20260627`) and a short-commit variant
 
 ### Ready-made eggs
 
-Four import-ready Pterodactyl eggs in `examples/pterodactyl/`:
+Nine import-ready Pterodactyl eggs in `examples/pterodactyl/`:
 
-| File                                         | Server type                                      |
-|----------------------------------------------|--------------------------------------------------|
-| [`egg-paper.json`](examples/pterodactyl/egg-paper.json)     | PaperMC + auto-download latest build      |
-| [`egg-purpur.json`](examples/pterodactyl/egg-purpur.json)   | PurpurMC + auto-download                  |
-| [`egg-velocity.json`](examples/pterodactyl/egg-velocity.json) | Velocity proxy + auto-download          |
-| [`egg-fabric.json`](examples/pterodactyl/egg-fabric.json)   | Fabric + installer-driven setup           |
+| File                                                          | Type            | Notes                                  |
+|---------------------------------------------------------------|-----------------|----------------------------------------|
+| [`egg-paper.json`](examples/pterodactyl/egg-paper.json)           | Minecraft server | PaperMC + auto-download latest + Aikar flags |
+| [`egg-purpur.json`](examples/pterodactyl/egg-purpur.json)         | Minecraft server | PurpurMC fork                          |
+| [`egg-velocity.json`](examples/pterodactyl/egg-velocity.json)     | Proxy           | Velocity (recommended)                 |
+| [`egg-bungeecord.json`](examples/pterodactyl/egg-bungeecord.json) | Proxy           | Waterfall / BungeeCord (legacy)        |
+| [`egg-fabric.json`](examples/pterodactyl/egg-fabric.json)         | Modded MC       | Fabric + installer                     |
+| [`egg-forge.json`](examples/pterodactyl/egg-forge.json)           | Modded MC       | Forge installer                        |
+| [`egg-neoforge.json`](examples/pterodactyl/egg-neoforge.json)     | Modded MC       | NeoForge — current community fork       |
+| [`egg-nodejs-bot.json`](examples/pterodactyl/egg-nodejs-bot.json) | Node.js app     | Discord bots, APIs, anything `node`     |
+| [`egg-python-bot.json`](examples/pterodactyl/egg-python-bot.json) | Python app      | Discord bots, FastAPI, ML scripts       |
 
-Each egg lists multiple `docker_images` (Adoptium 17/21, GraalVM, Semeru) so
-users can switch JVM from the Pterodactyl UI without re-importing.
+Each MC egg lists multiple `docker_images` (Adoptium 17/21, GraalVM, Semeru)
+so users can switch JVM from the Pterodactyl UI without re-importing.
+
+### Custom boot banner
+
+Every container prints a branded ANSI startup banner with container info,
+runtime version, server config, and the resolved STARTUP line — makes it
+trivial to confirm at a glance what's running:
+
+```
+   ▄█     █▄     ▄█    █▄     ▄█      ███        ▄████████
+  ███     ███   ███    ███   ███  ▀█████████▄   ███    ███
+   ▀███▀███▀    ███    █▀    █▀      ▄████▀     ██████████
+
+  whitefreezing/java · Pterodactyl-ready Minecraft JVM
+
+  ┌─ Container
+  │  host    abc123
+  │  arch    x86_64 (kernel 6.8.0-…)
+  ├─ Runtime
+  │  java    21.0.5
+  │  vendor  adoptium  major 21
+  ├─ Server
+  │  memory  4096 MB
+  │  jar     paper-1.21.3-200.jar
+  └─ startup → java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC …
+```
+
+Set `QUIET_BOOT=1` if you want clean logs (CI / pipelines).
 
 ---
 
@@ -210,28 +252,65 @@ java -Xshareclasses -Xquickstart -Xtune:virtualized -jar server.jar nogui
 
 ---
 
+## 🟢 Node.js + 🐍 Python stacks
+
+Separate single-Dockerfile-per-stack images for non-Java workloads:
+
+```
+ghcr.io/whitefreezing/nodejs:20     # Node 18, 20, 22, 24 — pnpm + yarn baked in
+ghcr.io/whitefreezing/python:3.12   # Python 3.11, 3.12, 3.13 — pip + pipx + uv
+```
+
+Both follow the same pattern as the Java images — `container` user (uid 1000),
+`tini` PID 1, `HEALTHCHECK`, branded boot banner, OCI labels. The Node and
+Python entrypoints additionally **auto-install dependencies on first boot**:
+
+- Node: detects `pnpm-lock.yaml` / `yarn.lock` / `package-lock.json` and runs
+  the right installer if `node_modules` is missing.
+- Python: detects `requirements.txt` (pip) or `pyproject.toml` (uv) and
+  installs once, then marks `.deps-installed`.
+
+Disable with `AUTO_INSTALL=0`.
+
+Egg quick-start:
+
+```
+ghcr.io/whitefreezing/nodejs:20     STARTUP=node index.js
+ghcr.io/whitefreezing/python:3.12   STARTUP=python main.py
+```
+
+See [`examples/pterodactyl/egg-nodejs-bot.json`](examples/pterodactyl/egg-nodejs-bot.json)
+and [`egg-python-bot.json`](examples/pterodactyl/egg-python-bot.json) — both
+clone a git repo on install and rely on the entrypoint's auto-install.
+
+---
+
 ## 📚 Repository layout
 
 ```
 Dockers/
 ├── .github/
 │   ├── workflows/
-│   │   ├── build.yml          # multi-arch GHCR build matrix + cosign
-│   │   └── lint.yml           # hadolint + shellcheck + jq schema
-│   └── dependabot.yml         # weekly action + Dockerfile FROM bumps
+│   │   ├── build.yml             # Java matrix → ghcr.io/<owner>/java
+│   │   ├── build-stacks.yml      # Node.js + Python → ghcr.io/<owner>/{nodejs,python}
+│   │   └── lint.yml              # hadolint + shellcheck + jq schema
+│   └── dependabot.yml            # weekly action + Dockerfile FROM bumps
 ├── templates/
-│   └── Dockerfile             # the one parameterised Dockerfile
-├── entrypoint.sh              # the one signal-safe entrypoint
-├── versions.json              # matrix source of truth (9 vendors)
-├── examples/pterodactyl/      # ready-to-import server eggs (Paper, Purpur, …)
+│   └── Dockerfile                # the one parameterised Java Dockerfile
+├── entrypoint.sh                 # the Java entrypoint (signal-safe + banner)
+├── versions.json                 # Java matrix source of truth
+├── stacks/
+│   ├── nodejs/                   # Dockerfile + entrypoint for Node.js
+│   └── python/                   # Dockerfile + entrypoint for Python
+├── examples/pterodactyl/         # 9 ready-to-import eggs
 ├── scripts/
-│   ├── aikar-flags.sh         # generate Aikar's JVM flags for a heap size
-│   ├── download-paper.sh      # fetch a Paper jar by Minecraft version
-│   └── matrix-preview.sh      # print the full CI build matrix
-├── Makefile                   # local parity with CI
+│   ├── aikar-flags.sh            # generate Aikar's JVM flags for a heap size
+│   ├── download-paper.sh         # fetch Paper jar by MC version
+│   └── matrix-preview.sh         # preview the CI matrix locally
+├── Makefile                      # `make help` for every target
 ├── .dockerignore
 ├── .gitignore
-├── LICENSE                    # MIT
+├── LICENSE                       # MIT
 └── README.md
 ```
 
