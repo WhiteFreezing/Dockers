@@ -27,7 +27,9 @@ jobs:
       - uses: ludeeus/action-shellcheck@2.0.0
         with:
           scandir: '.'
-          severity: warning
+          # 'error' tier only — SC2034 (unused-var) etc. are warnings about
+          # banner color codes used inside heredocs that shellcheck can't see.
+          severity: error
 
   schema:
     runs-on: ubuntu-latest

@@ -6,7 +6,7 @@ cd /home/container
 
 # Branded boot banner — disable with QUIET_BOOT=1
 BR_BOLD=$'\033[1m'; BR_DIM=$'\033[2m'; BR_RST=$'\033[0m'
-BR_GRN=$'\033[1;32m'; BR_YEL=$'\033[1;33m'; BR_CYN=$'\033[1;36m'; BR_RED=$'\033[1;31m'
+BR_GRN=$'\033[1;32m'; BR_YEL=$'\033[1;33m'; BR_CYN=$'\033[1;36m'
 
 if [ "${QUIET_BOOT:-0}" != "1" ]; then
   cat <<EOF

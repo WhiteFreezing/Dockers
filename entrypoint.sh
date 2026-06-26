@@ -21,7 +21,6 @@ BR_DIM=$'\033[2m'
 BR_RED=$'\033[1;31m'
 BR_GRN=$'\033[1;32m'
 BR_YEL=$'\033[1;33m'
-BR_BLU=$'\033[1;34m'
 BR_MAG=$'\033[1;35m'
 BR_CYN=$'\033[1;36m'
 BR_RST=$'\033[0m'
@@ -29,7 +28,7 @@ BR_RST=$'\033[0m'
 banner() {
   [ "${QUIET_BOOT:-0}" = "1" ] && return 0
 
-  local java_ver host arch kernel uptime
+  local java_ver host arch kernel
   java_ver="$(java -version 2>&1 | head -n1 | tr -d '\r' | sed 's/.*"\([^"]*\)".*/\1/')"
   host="$(hostname 2>/dev/null || echo container)"
   arch="$(uname -m)"

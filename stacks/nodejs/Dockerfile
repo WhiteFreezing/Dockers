@@ -31,8 +31,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       tini ca-certificates curl tzdata git python3 make g++ \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install --location=global pnpm yarn @anthropic-ai/claude-code 2>/dev/null \
-    || npm install --location=global pnpm yarn
+    && corepack enable \
+    && corepack prepare pnpm@latest --activate \
+    && corepack prepare yarn@stable --activate
 
 RUN groupadd -g 1000 container || true \
  && useradd -u 1000 -g 1000 -m -d /home/container -s /bin/bash container
