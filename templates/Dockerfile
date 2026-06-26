@@ -34,11 +34,15 @@ RUN set -eux; \
       apt-get update; \
       apt-get install -y --no-install-recommends \
         ca-certificates curl tini tzdata locales iproute2 procps tar zstd; \
-      sed -i -e 's/# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && locale-gen || true; \
+      if [ -f /etc/locale.gen ]; then \
+        sed -i -e 's/# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
+        locale-gen; \
+      fi; \
       rm -rf /var/lib/apt/lists/*; \
     elif command -v yum >/dev/null 2>&1; then \
       yum install -y ca-certificates curl tar gzip tzdata iproute procps-ng which shadow-utils glibc-langpack-en; \
-      yum clean all && rm -rf /var/cache/yum; \
+      yum clean all; \
+      rm -rf /var/cache/yum; \
     elif command -v microdnf >/dev/null 2>&1; then \
       microdnf install -y ca-certificates curl tar gzip tzdata iproute procps-ng shadow-utils; \
       microdnf clean all; \

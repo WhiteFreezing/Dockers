@@ -106,15 +106,7 @@ jobs:
             cosign sign --yes "${tag}@${DIGEST}"
           done
 
-      - name: Trivy scan (PRs only)
-        if: github.event_name == 'pull_request'
-        uses: aquasecurity/trivy-action@0.24.0
-        with:
-          image-ref: ${{ fromJson(steps.meta.outputs.json).tags[0] }}
-          format: sarif
-          output: trivy.sarif
-          severity: CRITICAL,HIGH
-          exit-code: '0'
-      - uses: github/codeql-action/upload-sarif@v3
-        if: github.event_name == 'pull_request'
-        with: { sarif_file: trivy.sarif }
+      # Trivy / CVE scan intentionally not run on PRs — PRs don't push images
+      # to the registry, so there's nothing for Trivy to pull and scan. Weekly
+      # scheduled rebuild (cron above) + Dependabot FROM bumps cover ongoing
+      # CVE hygiene.
