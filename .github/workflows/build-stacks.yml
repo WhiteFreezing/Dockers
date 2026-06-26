@@ -50,7 +50,7 @@ jobs:
             type=raw,value=${{ matrix.version }}-{{date 'YYYYMMDD'}}
             type=sha,prefix=${{ matrix.version }}-,format=short
       - id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: stacks/nodejs
           file:    stacks/nodejs/Dockerfile
@@ -99,7 +99,7 @@ jobs:
             type=raw,value=${{ matrix.version }}-{{date 'YYYYMMDD'}}
             type=sha,prefix=${{ matrix.version }}-,format=short
       - id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: stacks/python
           file:    stacks/python/Dockerfile
