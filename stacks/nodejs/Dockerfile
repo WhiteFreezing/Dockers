@@ -35,8 +35,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && corepack prepare pnpm@latest --activate \
     && corepack prepare yarn@stable --activate
 
-RUN groupadd -g 1000 container || true \
- && useradd -u 1000 -g 1000 -m -d /home/container -s /bin/bash container
+# The upstream node:bookworm-slim image ships a `node` user at uid 1000.
+# Pterodactyl Wings expects the container user to be named `container` at the
+# same uid, so we drop node first then create our own.
+RUN if id node >/dev/null 2>&1; then userdel -r node 2>/dev/null || true; fi \
+ && groupadd -g 1000 container 2>/dev/null || true \
+ && useradd  -u 1000 -g 1000 -m -d /home/container -s /bin/bash container
 
 COPY --chown=root:root --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 
