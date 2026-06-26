@@ -1,0 +1,26 @@
+{
+  "$schema_comment": "Matrix source of truth for the multi-arch GHCR build. CI reads this and fans out one build job per (vendor, version).",
+  "vendors": {
+    "adoptium": {
+      "base": "docker.io/library/eclipse-temurin",
+      "tag_suffix": "-jre-jammy",
+      "versions": ["8", "11", "17", "21", "22", "23", "24"]
+    },
+    "corretto": {
+      "base": "docker.io/library/amazoncorretto",
+      "tag_suffix": "",
+      "versions": ["8", "11", "17", "21", "22", "23", "24"]
+    },
+    "liberica": {
+      "base": "docker.io/bellsoft/liberica-openjre-debian",
+      "tag_suffix": "",
+      "versions": ["8", "11", "17", "21", "22", "23", "24"]
+    },
+    "zulu": {
+      "base": "docker.io/azul/zulu-openjdk",
+      "tag_suffix": "-jre",
+      "versions": ["8", "11", "17", "21", "22", "23", "24"]
+    }
+  },
+  "platforms": ["linux/amd64", "linux/arm64"]
+}
