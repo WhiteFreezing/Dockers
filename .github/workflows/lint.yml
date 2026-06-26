@@ -1,0 +1,57 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  hadolint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: templates/Dockerfile
+          # DL3006 — FROM ${BASE_IMAGE} doesn't have a literal tag, but the build arg always carries one
+          # DL3008/3015 — apt pkg pinning: upstream base images already pin tools we install
+          # DL3033/3041 — yum/dnf pinning, same reason (Amazon Linux upstream packages)
+          # SC2015 — A && B || C semantics: we use a if-test pattern below; this catches false positives
+          ignore: DL3006,DL3008,DL3009,DL3015,DL3033,DL3041,DL4006,SC2015
+          failure-threshold: warning
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          scandir: '.'
+          # 'error' tier only — SC2034 (unused-var) etc. are warnings about
+          # banner color codes used inside heredocs that shellcheck can't see.
+          severity: error
+
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate versions.json
+        run: |
+          set -euo pipefail
+          jq -e '
+            .vendors
+            | to_entries
+            | length > 0
+            and all(
+              .value | (
+                (.title       | type == "string")
+                and (.description | type == "string")
+                and (.url     | type == "string")
+                and (.image   | type == "string" and contains("{version}"))
+                and (.versions | type == "array" and length > 0
+                                  and all(. | type == "string"))
+              )
+            )
+          ' versions.json && echo "✓ versions.json schema OK"
+          echo "Vendors: $(jq -r '.vendors | keys | length' versions.json)"
+          echo "Total images: $(jq -r '[.vendors[].versions | length] | add' versions.json)"

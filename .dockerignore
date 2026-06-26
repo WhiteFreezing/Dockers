@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+README.md
+LICENSE
+Makefile
+versions.json
+docs/
+*.md
+**/*.log
+**/*.tmp
+.env*

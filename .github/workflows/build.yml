@@ -1,0 +1,116 @@
+name: build-and-push
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'templates/**'
+      - 'entrypoint.sh'
+      - 'versions.json'
+      - '.github/workflows/build.yml'
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'   # weekly rebuild for upstream CVE rollup
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write          # cosign keyless
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.gen.outputs.include }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gen
+        run: |
+          set -euo pipefail
+          # Generate the full (vendor × version) matrix. The `image` template in
+          # versions.json contains `{version}` which we substitute per Java
+          # release. Output goes straight into the next job's matrix include.
+          include=$(jq -c '
+            [ .vendors | to_entries[] as $v
+              | $v.value.versions[] as $jv
+              | { vendor: $v.key,
+                  java:   $jv,
+                  base:   ($v.value.image | gsub("\\{version\\}"; $jv)) } ]
+          ' versions.json)
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+          echo "Generated $(echo "$include" | jq 'length') image build jobs"
+
+  build:
+    needs: matrix
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: ${{ fromJson(needs.matrix.outputs.include) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stage build context
+        run: |
+          mkdir -p build
+          cp templates/Dockerfile build/Dockerfile
+          cp entrypoint.sh        build/entrypoint.sh
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/java
+          tags: |
+            type=raw,value=${{ matrix.vendor }}-${{ matrix.java }}
+            type=raw,value=${{ matrix.vendor }}-${{ matrix.java }}-{{date 'YYYYMMDD'}}
+            type=sha,prefix=${{ matrix.vendor }}-${{ matrix.java }}-,format=short
+
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: build
+          file: build/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.vendor }}-${{ matrix.java }}
+          cache-to:   type=gha,mode=max,scope=${{ matrix.vendor }}-${{ matrix.java }}
+          build-args: |
+            BASE_IMAGE=${{ matrix.base }}
+            VENDOR=${{ matrix.vendor }}
+            JAVA_VERSION=${{ matrix.java }}
+            BUILD_DATE=${{ github.event.repository.updated_at }}
+            VCS_REF=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - uses: sigstore/cosign-installer@v3
+        if: github.event_name != 'pull_request'
+
+      - name: Sign image (keyless)
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for tag in $TAGS; do
+            cosign sign --yes "${tag}@${DIGEST}"
+          done
+
+      # Trivy / CVE scan intentionally not run on PRs — PRs don't push images
+      # to the registry, so there's nothing for Trivy to pull and scan. Weekly
+      # scheduled rebuild (cron above) + Dependabot FROM bumps cover ongoing
+      # CVE hygiene.

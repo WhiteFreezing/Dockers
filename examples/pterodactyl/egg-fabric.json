@@ -1,0 +1,33 @@
+{
+    "_comment": "Fabric Minecraft server — auto-installs the latest Fabric loader for the requested Minecraft version. Author: whitefreezing@gmail.com",
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-26T00:00:00+00:00",
+    "name": "Fabric",
+    "author": "whitefreezing@gmail.com",
+    "description": "Fabric — lightweight Minecraft modding toolchain. Egg downloads the Fabric installer, builds the server, and configures it for the selected Minecraft version.",
+    "features": ["eula", "java_version", "pid_limit"],
+    "docker_images": {
+        "ghcr.io\/whitefreezing\/java:adoptium-21": "ghcr.io\/whitefreezing\/java:adoptium-21",
+        "ghcr.io\/whitefreezing\/java:adoptium-17": "ghcr.io\/whitefreezing\/java:adoptium-17"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -jar {{SERVER_JARFILE}} nogui",
+    "config": {
+        "files": "{\r\n    \"server.properties\": {\r\n        \"parser\": \"properties\",\r\n        \"find\": {\r\n            \"server-ip\": \"0.0.0.0\",\r\n            \"server-port\": \"{{server.build.default.port}}\"\r\n        }\r\n    }\r\n}",
+        "startup": "{\"done\": \")! For help, type \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!\/bin\/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates default-jre-headless\ncd \/mnt\/server\n\nMC_VERSION=\"${MINECRAFT_VERSION:-latest}\"\nif [ \"${MC_VERSION}\" = \"latest\" ]; then\n  MC_VERSION=$(curl -s https:\/\/meta.fabricmc.net\/v2\/versions\/game | jq -r '[.[] | select(.stable == true)][0].version')\nfi\nLOADER=$(curl -s https:\/\/meta.fabricmc.net\/v2\/versions\/loader | jq -r '[.[] | select(.stable == true)][0].version')\nINSTALLER=$(curl -s https:\/\/meta.fabricmc.net\/v2\/versions\/installer | jq -r '[.[] | select(.stable == true)][0].version')\n\necho \"[fabric] mc=${MC_VERSION} loader=${LOADER} installer=${INSTALLER}\"\ncurl -fSL -o fabric-installer.jar \"https:\/\/maven.fabricmc.net\/net\/fabricmc\/fabric-installer\/${INSTALLER}\/fabric-installer-${INSTALLER}.jar\"\njava -jar fabric-installer.jar server -mcversion \"${MC_VERSION}\" -loader \"${LOADER}\" -downloadMinecraft\nrm fabric-installer.jar\nmv fabric-server-launch.jar \"${SERVER_JARFILE}\"\necho \"eula=${EULA:-false}\" > eula.txt\n",
+            "container": "ghcr.io\/parkervcp\/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "Jar", "description": "Server jar name", "env_variable": "SERVER_JARFILE", "default_value": "server.jar", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "MC version", "description": "1.21.x or 'latest'", "env_variable": "MINECRAFT_VERSION", "default_value": "latest", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "EULA", "description": "Must be 'true'", "env_variable": "EULA", "default_value": "false", "user_viewable": true, "user_editable": true, "rules": "required|in:true,false", "field_type": "text" }
+    ]
+}

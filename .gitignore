@@ -1,44 +1,26 @@
-# OS / system files
+# OS / editor
 .DS_Store
 Thumbs.db
-
-# Bash / shell config files
-.bashrc
-.bash_logout
-.profile
-.bashrc.original
-dockerfiles.sh
-build.sh
-.config
-.java
-.local
-.profile
-.zprofile
-.zshrc
-.face
-.face.icon
-get-docker.sh
-tmp
-install_packages.sh
-
-# Python cache
-__pycache__/
-*.pyc
-
-# Node / npm
-node_modules/
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
 *.swp
 *.swo
+.idea/
+.vscode/
 
-# Docker build files
+# Logs / runtime artefacts
+*.log
+*.tmp
 *.tar
 *.tgz
 
-# Secrets (never commit)
+# Local build staging dir (Makefile target)
+build/
+
+# Secrets
 .env
+.env.*
+!.env.example
+
+# Local helpers
+node_modules/
+__pycache__/
+*.pyc

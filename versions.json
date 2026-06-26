@@ -1,0 +1,77 @@
+{
+  "$schema_comment": "Matrix source of truth for the multi-arch GHCR build. CI reads this and fans out one build job per (vendor, version). Each vendor has an `image` template with a `{version}` placeholder — CI substitutes it for every entry in `versions`. Add a new Java release by appending to the array; add a new vendor by appending a new top-level entry.",
+
+  "vendors": {
+    "adoptium": {
+      "title": "Eclipse Temurin",
+      "description": "TCK-certified OpenJDK, the de-facto reference build (most popular for Minecraft).",
+      "url": "https://adoptium.net",
+      "image": "eclipse-temurin:{version}-jre-jammy",
+      "versions": ["8", "11", "17", "21"],
+      "_note": "Eclipse Temurin publishes -jre-jammy only for LTS releases. Non-LTS (23, 24, 25 etc.) ship -jdk-jammy only; switch the template if you need them."
+    },
+
+    "corretto": {
+      "title": "Amazon Corretto",
+      "description": "Amazon's free OpenJDK build. AWS-style stability + quarterly security patches.",
+      "url": "https://aws.amazon.com/corretto/",
+      "image": "amazoncorretto:{version}",
+      "versions": ["8", "11", "17", "21"],
+      "_note": "Corretto's Docker Hub repo carries LTS-only major version tags."
+    },
+
+    "liberica": {
+      "title": "BellSoft Liberica",
+      "description": "Wide platform support, includes 32-bit ARM. Good fit for low-power hosts.",
+      "url": "https://bell-sw.com",
+      "image": "bellsoft/liberica-openjre-debian:{version}",
+      "versions": ["8", "11", "17", "21", "24", "25"]
+    },
+
+    "zulu": {
+      "title": "Azul Zulu",
+      "description": "Long history of LTS support; Azul also maintains backports for older Java.",
+      "url": "https://www.azul.com",
+      "image": "azul/zulu-openjdk:{version}-jre",
+      "versions": ["8", "11", "17", "21", "23", "24", "25"]
+    },
+
+    "graalvm": {
+      "title": "GraalVM CE",
+      "description": "Oracle GraalVM Community — fast AOT compiler, native-image, optimised throughput. Good for plugin-heavy / proxy workloads.",
+      "url": "https://www.graalvm.org",
+      "image": "ghcr.io/graalvm/jdk-community:{version}",
+      "versions": ["17", "21", "23", "25"]
+    },
+
+    "semeru": {
+      "title": "IBM Semeru (OpenJ9)",
+      "description": "IBM's OpenJ9 JVM — different GC, lower memory footprint than HotSpot. Popular on RAM-constrained nodes.",
+      "url": "https://developer.ibm.com/languages/java/semeru-runtimes/",
+      "image": "ibm-semeru-runtimes:open-{version}-jre-jammy",
+      "versions": ["11", "17", "21"],
+      "_note": "Java 8 IBM Semeru uses a different tag pattern (open-8u<patch>-jre-jammy); skip for now."
+    },
+
+    "microsoft": {
+      "title": "Microsoft OpenJDK",
+      "description": "Azure-tuned HotSpot, free + supported.",
+      "url": "https://www.microsoft.com/openjdk",
+      "image": "mcr.microsoft.com/openjdk/jdk:{version}-ubuntu",
+      "versions": ["11", "17", "21"]
+    },
+
+    "sapmachine": {
+      "title": "SAP Machine",
+      "description": "SAP's OpenJDK fork; conservative, well-tested for enterprise loads.",
+      "url": "https://sap.github.io/SapMachine/",
+      "image": "sapmachine:{version}",
+      "versions": ["17", "21"],
+      "_note": "Upstream SapMachine images: tag is just the major version; -jre-headless variants exist only for some versions."
+    }
+  },
+
+  "_disabled_vendors_note": "Alibaba Dragonwell is intentionally not in this matrix — it's not published on docker.io under a predictable tag pattern (only Alibaba Cloud Container Registry). Open an issue if you need it and we'll wire ACR auth.",
+
+  "platforms": ["linux/amd64", "linux/arm64"]
+}

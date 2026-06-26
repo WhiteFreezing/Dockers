@@ -1,0 +1,124 @@
+name: build-stacks
+
+# Build + push the non-Java stacks (Node.js, Python). One GHCR package per
+# stack so the tag namespace stays clean:
+#   ghcr.io/<owner>/nodejs:<version>
+#   ghcr.io/<owner>/python:<version>
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'stacks/**'
+      - '.github/workflows/build-stacks.yml'
+  pull_request:
+    paths:
+      - 'stacks/**'
+      - '.github/workflows/build-stacks.yml'
+  schedule:
+    - cron: '19 4 * * 1'   # weekly rebuild for upstream CVE rollup
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  nodejs:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["18", "20", "22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/nodejs
+          tags: |
+            type=raw,value=${{ matrix.version }}
+            type=raw,value=${{ matrix.version }}-{{date 'YYYYMMDD'}}
+            type=sha,prefix=${{ matrix.version }}-,format=short
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: stacks/nodejs
+          file:    stacks/nodejs/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          cache-from: type=gha,scope=nodejs-${{ matrix.version }}
+          cache-to:   type=gha,mode=max,scope=nodejs-${{ matrix.version }}
+          build-args: |
+            NODE_VERSION=${{ matrix.version }}
+            BUILD_DATE=${{ github.event.repository.updated_at }}
+            VCS_REF=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - uses: sigstore/cosign-installer@v3
+        if: github.event_name != 'pull_request'
+      - name: Sign (keyless)
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for tag in $TAGS; do cosign sign --yes "${tag}@${DIGEST}"; done
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/python
+          tags: |
+            type=raw,value=${{ matrix.version }}
+            type=raw,value=${{ matrix.version }}-{{date 'YYYYMMDD'}}
+            type=sha,prefix=${{ matrix.version }}-,format=short
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: stacks/python
+          file:    stacks/python/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          cache-from: type=gha,scope=python-${{ matrix.version }}
+          cache-to:   type=gha,mode=max,scope=python-${{ matrix.version }}
+          build-args: |
+            PYTHON_VERSION=${{ matrix.version }}
+            BUILD_DATE=${{ github.event.repository.updated_at }}
+            VCS_REF=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - uses: sigstore/cosign-installer@v3
+        if: github.event_name != 'pull_request'
+      - name: Sign (keyless)
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for tag in $TAGS; do cosign sign --yes "${tag}@${DIGEST}"; done

@@ -1,0 +1,33 @@
+{
+    "_comment": "Velocity proxy — modern PaperMC proxy. Routes players to multiple Minecraft backends. Uses ghcr.io/whitefreezing/java (Java 17 minimum, 21 recommended). Author: whitefreezing@gmail.com",
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-26T00:00:00+00:00",
+    "name": "Velocity",
+    "author": "whitefreezing@gmail.com",
+    "description": "Velocity — PaperMC's high-performance Minecraft proxy. Lower latency and lower memory use than BungeeCord / Waterfall. Auto-downloads the latest Velocity build.",
+    "features": ["java_version", "pid_limit"],
+    "docker_images": {
+        "ghcr.io\/whitefreezing\/java:adoptium-21": "ghcr.io\/whitefreezing\/java:adoptium-21",
+        "ghcr.io\/whitefreezing\/java:graalvm-21":  "ghcr.io\/whitefreezing\/java:graalvm-21",
+        "ghcr.io\/whitefreezing\/java:dragonwell-21": "ghcr.io\/whitefreezing\/java:dragonwell-21"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=80.0 -XX:+UseG1GC -XX:G1HeapRegionSize=4M -XX:+UnlockExperimentalVMOptions -XX:+ParallelRefProcEnabled -XX:+AlwaysPreTouch -XX:MaxInlineLevel=15 -jar {{SERVER_JARFILE}}",
+    "config": {
+        "files": "{\r\n    \"velocity.toml\": {\r\n        \"parser\": \"file\",\r\n        \"find\": {\r\n            \"bind = \\\"0.0.0.0:25577\\\"\": \"bind = \\\"0.0.0.0:{{server.build.default.port}}\\\"\"\r\n        }\r\n    }\r\n}",
+        "startup": "{\"done\": \"Done (\"}",
+        "logs": "{}",
+        "stop": "shutdown"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!\/bin\/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\ncd \/mnt\/server\n\nVEL_VERSION=\"${VELOCITY_VERSION:-latest}\"\nif [ \"${VEL_VERSION}\" = \"latest\" ]; then\n  VEL_VERSION=$(curl -s https:\/\/api.papermc.io\/v2\/projects\/velocity | jq -r '.versions[-1]')\nfi\nBUILD=$(curl -s \"https:\/\/api.papermc.io\/v2\/projects\/velocity\/versions\/${VEL_VERSION}\/builds\" | jq -r '.builds[-1].build')\nJAR=\"velocity-${VEL_VERSION}-${BUILD}.jar\"\nURL=\"https:\/\/api.papermc.io\/v2\/projects\/velocity\/versions\/${VEL_VERSION}\/builds\/${BUILD}\/downloads\/${JAR}\"\necho \"[velocity] ${VEL_VERSION} build ${BUILD}\"\ncurl -fSL -o \"${SERVER_JARFILE}\" \"${URL}\"\n",
+            "container": "ghcr.io\/parkervcp\/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "Jar file", "description": "Jar to launch", "env_variable": "SERVER_JARFILE", "default_value": "velocity.jar", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "Velocity version", "description": "e.g. 3.3.0 — or 'latest'", "env_variable": "VELOCITY_VERSION", "default_value": "latest", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" }
+    ]
+}
