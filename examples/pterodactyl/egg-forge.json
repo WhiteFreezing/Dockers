@@ -1,0 +1,67 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Minecraft Forge",
+    "author": "whitefreezing@gmail.com",
+    "description": "Forge — the classic Minecraft modloader. Auto-downloads and runs the Forge installer for the selected MC version on first install.",
+    "features": [
+        "eula",
+        "java_version",
+        "pid_limit"
+    ],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17",
+        "ghcr.io/whitefreezing/java:adoptium-8": "ghcr.io/whitefreezing/java:adoptium-8"
+    },
+    "file_denylist": [],
+    "startup": "./run.sh nogui",
+    "config": {
+        "files": "{\r\n    \"server.properties\": {\r\n        \"parser\": \"properties\",\r\n        \"find\": {\r\n            \"server-ip\": \"0.0.0.0\",\r\n            \"server-port\": \"{{server.build.default.port}}\"\r\n        }\r\n    }\r\n}",
+        "startup": "{\"done\": \")! For help, type \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates default-jre-headless\ncd /mnt/server\n\nMC_VERSION=\"${MINECRAFT_VERSION:-1.21.1}\"\nFORGE_VERSION=\"${FORGE_VERSION:-latest}\"\n\nif [ \"${FORGE_VERSION}\" = \"latest\" ]; then\n  META=$(curl -fsSL \"https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml\")\n  FORGE_VERSION=$(echo \"$META\" | grep -oE \"${MC_VERSION//./\\\\.}-[0-9.]+\" | sort -V | tail -1 | sed \"s/^${MC_VERSION//./\\\\.}-//\")\n  echo \"[forge] resolved latest forge for ${MC_VERSION} → ${FORGE_VERSION}\"\nfi\n\nFULL=\"${MC_VERSION}-${FORGE_VERSION}\"\nINSTALLER=\"forge-${FULL}-installer.jar\"\nURL=\"https://maven.minecraftforge.net/net/minecraftforge/forge/${FULL}/${INSTALLER}\"\n\necho \"[forge] downloading ${INSTALLER}\"\ncurl -fSL -o forge-installer.jar \"$URL\"\njava -jar forge-installer.jar --installServer\nrm forge-installer.jar forge-installer.jar.log 2>/dev/null || true\nchmod +x run.sh 2>/dev/null || true\n\necho \"eula=${EULA:-false}\" > eula.txt\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "MC version",
+            "description": "1.21.1, 1.20.1, etc.",
+            "env_variable": "MINECRAFT_VERSION",
+            "default_value": "1.21.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Forge version",
+            "description": "Build like '52.0.21' or 'latest'",
+            "env_variable": "FORGE_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "EULA",
+            "description": "Must be 'true'",
+            "env_variable": "EULA",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        }
+    ]
+}

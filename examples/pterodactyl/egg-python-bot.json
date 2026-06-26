@@ -1,0 +1,75 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Python application",
+    "author": "whitefreezing@gmail.com",
+    "description": "Generic Python runtime for bots and small services. pip + pipx + uv pre-installed. Auto-installs deps from requirements.txt or pyproject.toml on first start.",
+    "features": [
+        "pid_limit"
+    ],
+    "docker_images": {
+        "ghcr.io/whitefreezing/python:3.13": "ghcr.io/whitefreezing/python:3.13",
+        "ghcr.io/whitefreezing/python:3.12": "ghcr.io/whitefreezing/python:3.12",
+        "ghcr.io/whitefreezing/python:3.11": "ghcr.io/whitefreezing/python:3.11"
+    },
+    "file_denylist": [],
+    "startup": "python {{ENTRYPOINT_FILE}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"Ready\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends git ca-certificates\ncd /mnt/server\n\nif [ -n \"${GIT_REPO}\" ] && [ ! -d .git ]; then\n  echo \"[install] cloning ${GIT_REPO}\"\n  git clone --depth 1 --branch \"${GIT_BRANCH:-main}\" \"${GIT_REPO}\" .\nelif [ -d .git ] && [ -n \"${GIT_REPO}\" ]; then\n  git fetch --depth 1 origin \"${GIT_BRANCH:-main}\"\n  git reset --hard \"origin/${GIT_BRANCH:-main}\"\nfi\n\necho \"[install] done — entrypoint auto-installs deps on first boot\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git repo (optional)",
+            "description": "https or ssh URL to clone",
+            "env_variable": "GIT_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Git branch",
+            "description": "Branch to deploy",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Entry file",
+            "description": "e.g. main.py, src/bot.py",
+            "env_variable": "ENTRYPOINT_FILE",
+            "default_value": "main.py",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto-install",
+            "description": "1 = pip/uv install on first boot, 0 = manual",
+            "env_variable": "AUTO_INSTALL",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1",
+            "field_type": "text"
+        }
+    ]
+}

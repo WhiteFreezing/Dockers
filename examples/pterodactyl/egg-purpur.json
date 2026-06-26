@@ -1,0 +1,67 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-26T00:00:00+00:00",
+    "name": "Purpur",
+    "author": "whitefreezing@gmail.com",
+    "description": "PurpurMC — Paper fork with 100+ extra config knobs and small perf wins on top of Paper. Auto-downloads the latest Purpur build for the selected Minecraft version.",
+    "features": [
+        "eula",
+        "java_version",
+        "pid_limit"
+    ],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17",
+        "ghcr.io/whitefreezing/java:graalvm-21": "ghcr.io/whitefreezing/java:graalvm-21"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1 -Dusing.aikars.flags=https://mcflags.emc.gs -Daikars.new.flags=true -jar {{SERVER_JARFILE}} nogui",
+    "config": {
+        "files": "{\r\n    \"server.properties\": {\r\n        \"parser\": \"properties\",\r\n        \"find\": {\r\n            \"server-ip\": \"0.0.0.0\",\r\n            \"server-port\": \"{{server.build.default.port}}\"\r\n        }\r\n    }\r\n}",
+        "startup": "{\"done\": \")! For help, type \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\ncd /mnt/server\n\nMC_VERSION=\"${MINECRAFT_VERSION:-latest}\"\nif [ \"${MC_VERSION}\" = \"latest\" ]; then\n  MC_VERSION=$(curl -s https://api.purpurmc.org/v2/purpur/ | jq -r '.versions[-1]')\nfi\nBUILD=$(curl -s \"https://api.purpurmc.org/v2/purpur/${MC_VERSION}\" | jq -r '.builds.latest')\nURL=\"https://api.purpurmc.org/v2/purpur/${MC_VERSION}/${BUILD}/download\"\necho \"[purpur] ${MC_VERSION} build ${BUILD}\"\ncurl -fSL -o \"${SERVER_JARFILE}\" \"${URL}\"\necho \"eula=${EULA:-false}\" > eula.txt\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Server jar",
+            "description": "JAR filename",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "server.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Minecraft version",
+            "description": "1.21.3 or 'latest'",
+            "env_variable": "MINECRAFT_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "EULA",
+            "description": "Must be 'true' to start",
+            "env_variable": "EULA",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        }
+    ]
+}

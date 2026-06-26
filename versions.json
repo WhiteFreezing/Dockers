@@ -1,0 +1,69 @@
+{
+  "vendors": {
+    "adoptium": {
+      "title": "Eclipse Temurin",
+      "description": "TCK-certified OpenJDK reference build.",
+      "url": "https://adoptium.net",
+      "image": "eclipse-temurin:{version}-jre-jammy",
+      "versions": ["8", "11", "17", "21"]
+    },
+
+    "corretto": {
+      "title": "Amazon Corretto",
+      "description": "Amazon's OpenJDK build with quarterly security patches.",
+      "url": "https://aws.amazon.com/corretto/",
+      "image": "amazoncorretto:{version}",
+      "versions": ["8", "11", "17", "21"]
+    },
+
+    "liberica": {
+      "title": "BellSoft Liberica",
+      "description": "Wide platform support including 32-bit ARM.",
+      "url": "https://bell-sw.com",
+      "image": "bellsoft/liberica-openjre-debian:{version}",
+      "versions": ["8", "11", "17", "21", "24", "25"]
+    },
+
+    "zulu": {
+      "title": "Azul Zulu",
+      "description": "Long LTS history with backports.",
+      "url": "https://www.azul.com",
+      "image": "azul/zulu-openjdk:{version}-jre",
+      "versions": ["8", "11", "17", "21", "23", "24", "25"]
+    },
+
+    "graalvm": {
+      "title": "GraalVM CE",
+      "description": "Oracle GraalVM Community — AOT compiler, native-image.",
+      "url": "https://www.graalvm.org",
+      "image": "ghcr.io/graalvm/jdk-community:{version}",
+      "versions": ["17", "21", "23", "25"]
+    },
+
+    "semeru": {
+      "title": "IBM Semeru (OpenJ9)",
+      "description": "OpenJ9 JVM — lower memory footprint than HotSpot.",
+      "url": "https://developer.ibm.com/languages/java/semeru-runtimes/",
+      "image": "ibm-semeru-runtimes:open-{version}-jre-jammy",
+      "versions": ["11", "17", "21"]
+    },
+
+    "microsoft": {
+      "title": "Microsoft OpenJDK",
+      "description": "Azure-tuned HotSpot.",
+      "url": "https://www.microsoft.com/openjdk",
+      "image": "mcr.microsoft.com/openjdk/jdk:{version}-ubuntu",
+      "versions": ["11", "17", "21"]
+    },
+
+    "sapmachine": {
+      "title": "SAP Machine",
+      "description": "SAP's OpenJDK fork.",
+      "url": "https://sap.github.io/SapMachine/",
+      "image": "sapmachine:{version}",
+      "versions": ["17", "21"]
+    }
+  },
+
+  "platforms": ["linux/amd64", "linux/arm64"]
+}

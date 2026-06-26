@@ -1,0 +1,56 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Waterfall / BungeeCord",
+    "author": "whitefreezing@gmail.com",
+    "description": "Waterfall — PaperMC's drop-in Bungee replacement. Older proxy than Velocity but still widely used. Use Velocity for new deployments.",
+    "features": [
+        "java_version",
+        "pid_limit"
+    ],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17",
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-8": "ghcr.io/whitefreezing/java:adoptium-8"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=85.0 -jar {{SERVER_JARFILE}}",
+    "config": {
+        "files": "{\r\n    \"config.yml\": {\r\n        \"parser\": \"yaml\",\r\n        \"find\": {\r\n            \"listeners[0].host\": \"0.0.0.0:{{server.build.default.port}}\"\r\n        }\r\n    }\r\n}",
+        "startup": "{\"done\": \"Listening on\"}",
+        "logs": "{}",
+        "stop": "end"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\ncd /mnt/server\n\nMC_VERSION=\"${MINECRAFT_VERSION:-latest}\"\nif [ \"${MC_VERSION}\" = \"latest\" ]; then\n  MC_VERSION=$(curl -fsSL https://api.papermc.io/v2/projects/waterfall | jq -r '.versions[-1]')\nfi\nBUILD=$(curl -fsSL \"https://api.papermc.io/v2/projects/waterfall/versions/${MC_VERSION}/builds\" | jq -r '.builds[-1].build')\nJAR=\"waterfall-${MC_VERSION}-${BUILD}.jar\"\ncurl -fSL -o \"${SERVER_JARFILE}\" \"https://api.papermc.io/v2/projects/waterfall/versions/${MC_VERSION}/builds/${BUILD}/downloads/${JAR}\"\necho \"[waterfall] installed ${MC_VERSION} build ${BUILD}\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Jar",
+            "description": "Proxy jar",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "waterfall.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Waterfall version",
+            "description": "1.21 or 'latest'",
+            "env_variable": "MINECRAFT_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        }
+    ]
+}
