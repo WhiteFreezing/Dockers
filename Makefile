@@ -8,7 +8,7 @@ JAVA     ?= 21
 PLATFORM ?= linux/amd64,linux/arm64
 
 BASE := $(shell jq -r --arg v "$(VENDOR)" --arg j "$(JAVA)" \
-  '.vendors[$$v] | "\(.base):\($$j)\(.tag_suffix)"' versions.json)
+  '.vendors[$$v].image | gsub("\\{version\\}"; $$j)' versions.json)
 TAG  := $(REGISTRY):$(VENDOR)-$(JAVA)
 
 .PHONY: help stage build push build-all test lint clean

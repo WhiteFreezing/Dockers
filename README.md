@@ -1,24 +1,119 @@
-# Dockerized Java runtimes for Minecraft (Pterodactyl-ready)
-
-Multi-arch (`linux/amd64`, `linux/arm64`) OCI images for running Minecraft
-servers under [Pterodactyl Wings](https://pterodactyl.io). Built and signed
-in CI, published to `ghcr.io/whitefreezing/java`.
+# `whitefreezing/java` — Minecraft-ready Java runtimes for Pterodactyl
 
 [![build-and-push](https://github.com/WhiteFreezing/Dockers/actions/workflows/build.yml/badge.svg)](https://github.com/WhiteFreezing/Dockers/actions/workflows/build.yml)
 [![lint](https://github.com/WhiteFreezing/Dockers/actions/workflows/lint.yml/badge.svg)](https://github.com/WhiteFreezing/Dockers/actions/workflows/lint.yml)
+[![GHCR](https://ghcr-badge.egpl.dev/whitefreezing/java/tags?color=%2344cc11&ignore=latest&n=4&label=tags&trim=)](https://github.com/WhiteFreezing/Dockers/pkgs/container/java)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Tags
+Multi-arch (`linux/amd64`, `linux/arm64`) OCI images for running Minecraft
+servers and proxies under [Pterodactyl Wings](https://pterodactyl.io) — or
+anywhere else you'd run a JVM. **9 vendors × the right Java versions = 46
+images**, all built, signed and pushed weekly to GHCR.
 
-| Vendor    | Versions                    | Tag pattern                                |
-|-----------|-----------------------------|--------------------------------------------|
-| Adoptium  | 8, 11, 17, 21, 22, 23, 24   | `ghcr.io/whitefreezing/java:adoptium-<N>`  |
-| Corretto  | 8, 11, 17, 21, 22, 23, 24   | `ghcr.io/whitefreezing/java:corretto-<N>`  |
-| Liberica  | 8, 11, 17, 21, 22, 23, 24   | `ghcr.io/whitefreezing/java:liberica-<N>`  |
-| Zulu      | 8, 11, 17, 21, 22, 23, 24   | `ghcr.io/whitefreezing/java:zulu-<N>`      |
+---
 
-Each tag also exists with a date suffix (`adoptium-21-20260626`) and a short
-commit-SHA suffix (`adoptium-21-abc1234`). Every image is signed with
-[`cosign`](https://github.com/sigstore/cosign) keyless OIDC — verify:
+## 📦 Tags
+
+Every image is named `ghcr.io/whitefreezing/java:<vendor>-<version>`. Tags
+also get a date variant (`adoptium-21-20260627`) and a short-commit variant
+(`adoptium-21-abc1234`) for reproducibility.
+
+| Vendor          | Versions                          | When to pick                                                  |
+|-----------------|-----------------------------------|---------------------------------------------------------------|
+| **adoptium**    | 8, 11, 17, 21, 23, 24, 25         | Default. TCK-certified reference build, biggest community.    |
+| **corretto**    | 8, 11, 17, 21, 24, 25             | If you want Amazon's quarterly security cadence.              |
+| **liberica**    | 8, 11, 17, 21, 24, 25             | Widest arch support including 32-bit ARM.                     |
+| **zulu**        | 8, 11, 17, 21, 23, 24, 25         | Long LTS history; Azul backports.                             |
+| **graalvm**     | 17, 21, 23, 25                    | AOT compiler, native-image, faster startup on plugin-heavy.   |
+| **semeru**      | 8, 11, 17, 21                     | IBM OpenJ9 — lower memory footprint than HotSpot.             |
+| **microsoft**   | 11, 17, 21                        | Azure-tuned HotSpot; identical to Adoptium for most workloads.|
+| **sapmachine**  | 11, 17, 21, 24, 25                | Conservative, enterprise-grade.                               |
+| **dragonwell**  | 8, 11, 17, 21                     | High-concurrency proxies — Wisp coroutines, JWarmup.          |
+
+**Don't know which to pick?** Use `adoptium-21`.
+
+### Java version cheatsheet
+
+| Java | Status (mid-2026)        | Use for                              |
+|------|--------------------------|--------------------------------------|
+| 25   | LTS, current             | Anything new — 1.21.x Paper / Purpur |
+| 24   | non-LTS                   | Bleeding edge, drop in 6 months      |
+| 23   | non-LTS                   | Same                                 |
+| 21   | LTS, recommended baseline | Paper 1.20.5+, Fabric 1.20+          |
+| 17   | LTS                       | Paper 1.18 – 1.20.4, Fabric 1.17+    |
+| 11   | LTS                       | Paper / Spigot 1.17.x                |
+| 8    | LTS (long tail)           | Legacy 1.16 and older                |
+
+---
+
+## ⚡ Quick start (Pterodactyl)
+
+1. **Pick a tag** from the table above. For modern Paper / Purpur, use
+   `ghcr.io/whitefreezing/java:adoptium-21`.
+
+2. **In your egg's `docker_images`**, list the tag:
+
+   ```json
+   "docker_images": {
+       "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21"
+   }
+   ```
+
+3. **Use a sensible `STARTUP`.** For Paper / Purpur with [Aikar's flags](https://docs.papermc.io/paper/aikars-flags):
+
+   ```
+   java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC \
+        -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 \
+        -XX:+UnlockExperimentalVMOptions -XX:+AlwaysPreTouch \
+        -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 \
+        -XX:G1HeapRegionSize=8M -XX:+DisableExplicitGC \
+        -jar {{SERVER_JARFILE}} nogui
+   ```
+
+   Or generate them on the host: `./scripts/aikar-flags.sh 4096 server.jar`.
+
+4. **Done.** The image creates `container` (uid 1000), runs as it, has `tini`
+   as PID 1, and `STOPSIGNAL SIGTERM` — `docker stop` triggers a graceful
+   Minecraft shutdown instead of SIGKILL world corruption.
+
+### Ready-made eggs
+
+Four import-ready Pterodactyl eggs in `examples/pterodactyl/`:
+
+| File                                         | Server type                                      |
+|----------------------------------------------|--------------------------------------------------|
+| [`egg-paper.json`](examples/pterodactyl/egg-paper.json)     | PaperMC + auto-download latest build      |
+| [`egg-purpur.json`](examples/pterodactyl/egg-purpur.json)   | PurpurMC + auto-download                  |
+| [`egg-velocity.json`](examples/pterodactyl/egg-velocity.json) | Velocity proxy + auto-download          |
+| [`egg-fabric.json`](examples/pterodactyl/egg-fabric.json)   | Fabric + installer-driven setup           |
+
+Each egg lists multiple `docker_images` (Adoptium 17/21, GraalVM, Semeru) so
+users can switch JVM from the Pterodactyl UI without re-importing.
+
+---
+
+## 🛠 What's inside every image
+
+- **`tini` as PID 1** → clean SIGTERM forwarding. Survives `docker stop`.
+- **`container` user (uid/gid 1000)** → matches Wings' expectations.
+- **`HEALTHCHECK CMD java -version`** → JVM-agnostic liveness.
+- **OCI labels** → `docker inspect` tells you the vendor, version, source
+  commit, build date, base image.
+- **Locale `C.UTF-8`** baked in; `en_US.UTF-8` pre-generated on Debian
+  variants for mods that need it.
+- **Multi-arch** (`amd64`, `arm64`) — the same tag works on x86 nodes and
+  Raspberry Pi 5 / Ampere arm hosts.
+- **JRE variants by default** (~200 MB smaller than full JDK). Switch to
+  `-jdk` upstream tags by editing `versions.json` if you need `javac` inside
+  the runtime (e.g. for ProtocolLib bytecode patching).
+
+---
+
+## 🔐 Image signing
+
+Every push is signed with [`cosign`](https://github.com/sigstore/cosign)
+keyless OIDC — Sigstore proves the image came from this GitHub Actions
+workflow, no key management needed. Verify:
 
 ```bash
 cosign verify ghcr.io/whitefreezing/java:adoptium-21 \
@@ -26,98 +121,151 @@ cosign verify ghcr.io/whitefreezing/java:adoptium-21 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-## What's inside
+A signed image will print its signature payload; an unsigned (or tampered)
+one will exit non-zero. Wire this into your egg install script if you want
+defense-in-depth against a compromised registry.
 
-Every image:
+---
 
-- Pterodactyl-Wings-compatible: working dir `/home/container`, user `container`
-  (uid/gid 1000), `STARTUP` env var with `{{SERVER_MEMORY}}` / `{{SERVER_JARFILE}}`
-  expansion, `bash`/`curl`/`tar`/`procps`/`tzdata`/locales available.
-- **`tini` as PID 1** — clean `SIGTERM` propagation, no zombie processes.
-  `docker stop` triggers a graceful Minecraft shutdown instead of SIGKILL world
-  corruption.
-- Health-checked (`HEALTHCHECK CMD java -version`).
-- Locale: `C.UTF-8`. Override at run time if a mod needs `en_US.UTF-8` — it's
-  pre-generated.
-- Labelled with `org.opencontainers.image.*` (source, revision, vendor,
-  build-date) so `docker inspect` actually tells you what's inside.
-- Multi-arch (`amd64`, `arm64`), so the same tag works on x86 nodes and RPi.
-
-The user-facing JRE flavour is intentionally minimal:
-`-jre-jammy` for Adoptium, `-jre` for Zulu/Liberica. ~200 MB smaller than `-jdk`
-variants — Minecraft servers don't need `javac`. Plugin compilation should
-happen on a build host, not inside the runtime container.
-
-## Using with Pterodactyl
-
-Set your egg's `image` to the desired tag, e.g. for a Paper 1.20 server on
-Java 21:
-
-```
-ghcr.io/whitefreezing/java:adoptium-21
-```
-
-`STARTUP` example (Paper):
-
-```
-java -Xms{{SERVER_MEMORY}}M -Xmx{{SERVER_MEMORY}}M -jar {{SERVER_JARFILE}} nogui
-```
-
-## Local build
+## 🧰 Local build
 
 ```bash
-make build VENDOR=adoptium JAVA=21    # one image for the host arch
-make test  VENDOR=adoptium JAVA=21    # smoke-test java -version + tini + user
-make build-all                        # the full 28-image matrix
-make lint                             # hadolint + shellcheck (CI parity)
-make push  VENDOR=adoptium JAVA=21    # build + push multi-arch to GHCR
+# Smallest possible loop — uses jq + versions.json to compute the base image
+make build VENDOR=adoptium JAVA=21
+make test  VENDOR=adoptium JAVA=21
+
+# Multi-arch + push (you need `docker login ghcr.io` first)
+make push  VENDOR=adoptium JAVA=21
+
+# The whole 46-image matrix locally
+make build-all
 ```
 
-`make help` lists every target.
+`make help` lists every target. `./scripts/matrix-preview.sh` prints what CI
+will build before you push.
 
-## Adding a new Java version
+---
 
-Edit `versions.json`, push, CI does the rest. There are no per-vendor or
-per-version Dockerfiles — one `templates/Dockerfile` is parameterised via
-build args, the matrix is generated from `versions.json` at CI time.
+## 🆕 Adding a new Java version
 
-## Repository layout
+Edit `versions.json` — append to the right vendor's `versions` array:
+
+```diff
+   "adoptium": {
+     "image": "eclipse-temurin:{version}-jre-jammy",
+-    "versions": ["8", "11", "17", "21", "23", "24", "25"]
++    "versions": ["8", "11", "17", "21", "23", "24", "25", "26"]
+   },
+```
+
+Push to a branch → CI rebuilds the matrix, posts results to the PR. Merge →
+the new tag appears on GHCR within minutes.
+
+## 🆕 Adding a new vendor
+
+Append a vendor block:
+
+```json
+"newvendor": {
+  "title": "Some Vendor",
+  "description": "What's special about this JVM",
+  "url": "https://example.com",
+  "image": "vendorname/repo:{version}-jre",
+  "versions": ["17", "21"]
+}
+```
+
+The `image` template must contain `{version}`. CI substitutes the version
+for every entry in the array and the build proceeds — no other code changes
+needed.
+
+---
+
+## 💾 Memory tuning
+
+Aikar's flags target heaps **≥ 8 GB** for best results. For smaller heaps:
+
+| Heap        | Recommendation                                              |
+|-------------|-------------------------------------------------------------|
+| < 2 GB      | Don't run a modern server. Use 1.16 + Java 11 on a VPS.     |
+| 2 – 4 GB    | Aikar flags, `G1NewSizePercent=30`, `G1MaxNewSizePercent=40`. |
+| 4 – 12 GB   | Default Aikar tuning — what `scripts/aikar-flags.sh` emits.  |
+| ≥ 12 GB     | Aikar's "huge heap" tuning: `G1NewSizePercent=40`, `G1MaxNewSizePercent=50`, `G1HeapRegionSize=16M`. Generated automatically by the script. |
+| ≥ 32 GB     | Consider switching from G1GC to **ZGC** or **Shenandoah** (Adoptium 21+). |
+
+ZGC example for a 32 GB Paper server:
+
+```
+java -Xms32G -Xmx32G -XX:+UseZGC -XX:+ZGenerational \
+  -XX:ZAllocationSpikeTolerance=5 \
+  -jar server.jar nogui
+```
+
+OpenJ9 (Semeru) has its own tuning — its defaults are already great for
+low-memory hosts:
+
+```
+java -Xshareclasses -Xquickstart -Xtune:virtualized -jar server.jar nogui
+```
+
+---
+
+## 📚 Repository layout
 
 ```
 Dockers/
 ├── .github/
 │   ├── workflows/
-│   │   ├── build.yml          # multi-arch GHCR build + cosign + Trivy
-│   │   └── lint.yml           # hadolint + shellcheck + jq schema check
+│   │   ├── build.yml          # multi-arch GHCR build matrix + cosign
+│   │   └── lint.yml           # hadolint + shellcheck + jq schema
 │   └── dependabot.yml         # weekly action + Dockerfile FROM bumps
 ├── templates/
 │   └── Dockerfile             # the one parameterised Dockerfile
 ├── entrypoint.sh              # the one signal-safe entrypoint
-├── versions.json              # matrix source of truth
-├── Makefile                   # local build parity with CI
+├── versions.json              # matrix source of truth (9 vendors)
+├── examples/pterodactyl/      # ready-to-import server eggs (Paper, Purpur, …)
+├── scripts/
+│   ├── aikar-flags.sh         # generate Aikar's JVM flags for a heap size
+│   ├── download-paper.sh      # fetch a Paper jar by Minecraft version
+│   └── matrix-preview.sh      # print the full CI build matrix
+├── Makefile                   # local parity with CI
 ├── .dockerignore
 ├── .gitignore
 ├── LICENSE                    # MIT
 └── README.md
 ```
 
-## Why this design
+---
 
-The previous layout had 28 hand-maintained Dockerfiles (4 vendors × 7
-versions) and 28 byte-identical `entrypoint.sh` copies. Any fix meant 28 file
-edits. The build also couldn't run — Dockerfiles referenced
-`install_packages.sh` and `tmp/` that didn't exist in the repo, and the
-`container` user was never actually created in any base image.
+## 🏗 Why this design
 
-This rewrite collapses all of that into:
+The previous incarnation of this repo had:
 
-- **1** Dockerfile (parameterised via `ARG BASE_IMAGE`)
-- **1** entrypoint (signal-safe, no `eval`, no backgrounded JVM)
-- **1** matrix manifest (`versions.json` — add a row, get a new image)
-- **multi-arch GHCR CI** with layer cache, cosign signing, weekly CVE rebuild
+- **28 hand-maintained Dockerfiles** (4 vendors × 7 versions) and 28
+  byte-identical `entrypoint.sh` copies — any fix meant 28 file edits.
+- **None of the Dockerfiles could build.** They `COPY install_packages.sh`
+  and `COPY tmp` — neither existed in the repo, both were in `.gitignore`.
+- **`templates/Dockerfile` started with `FROM_PLACEHOLDER`** — invalid
+  syntax, templates never tested.
+- **`USER container` everywhere, but the user was never created** in any of
+  the four upstream base images.
+- **The entrypoint backgrounded the JVM** and exited from PID 1 when not
+  attached to a TTY — Pterodactyl restart-looped forever, world corruption
+  on every `docker stop`.
+- **README advertised CI/GHCR tags that didn't exist** — no workflow was
+  ever checked in.
 
-60 source files → 11.
+This rewrite collapses 60 source files into 11. The build matrix is
+**data-driven** (`versions.json`). Adding a Java version or a new vendor is
+one PR with a JSON edit; everything else is automated.
 
-## License
+---
 
-MIT — see [`LICENSE`](LICENSE).
+## 📄 License
+
+MIT — see [`LICENSE`](LICENSE). Use these images however you like, including
+on commercial Minecraft hosts.
+
+If you're shipping a Pterodactyl panel and want to bake `whitefreezing/java`
+as your default JVM source: go for it, no attribution required. A
+[GitHub star](https://github.com/WhiteFreezing/Dockers) is appreciated.

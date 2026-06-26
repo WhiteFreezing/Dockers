@@ -28,14 +28,18 @@ jobs:
       - id: gen
         run: |
           set -euo pipefail
+          # Generate the full (vendor × version) matrix. The `image` template in
+          # versions.json contains `{version}` which we substitute per Java
+          # release. Output goes straight into the next job's matrix include.
           include=$(jq -c '
             [ .vendors | to_entries[] as $v
               | $v.value.versions[] as $jv
               | { vendor: $v.key,
                   java:   $jv,
-                  base:   "\($v.value.base):\($jv)\($v.value.tag_suffix)" } ]
+                  base:   ($v.value.image | gsub("\\{version\\}"; $jv)) } ]
           ' versions.json)
           echo "include=$include" >> "$GITHUB_OUTPUT"
+          echo "Generated $(echo "$include" | jq 'length') image build jobs"
 
   build:
     needs: matrix
