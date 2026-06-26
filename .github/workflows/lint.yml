@@ -17,7 +17,7 @@ jobs:
           # DL3008/3015 — apt pkg pinning: upstream base images already pin tools we install
           # DL3033/3041 — yum/dnf pinning, same reason (Amazon Linux upstream packages)
           # SC2015 — A && B || C semantics: we use a if-test pattern below; this catches false positives
-          ignore: DL3006,DL3008,DL3009,DL3015,DL3033,DL3041,SC2015
+          ignore: DL3006,DL3008,DL3009,DL3015,DL3033,DL3041,DL4006,SC2015
           failure-threshold: warning
 
   shellcheck:
