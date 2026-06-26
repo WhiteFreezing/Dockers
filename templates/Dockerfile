@@ -51,9 +51,15 @@ RUN set -eux; \
     fi
 
 # Create the unprivileged Pterodactyl user (uid 1000 — Wings expects this).
+# Some upstream images already ship a user at uid 1000 (e.g. SapMachine,
+# Microsoft OpenJDK) — delete it first so useradd doesn't collide.
 RUN set -eux; \
+    EXISTING=$(getent passwd 1000 | cut -d: -f1 || true); \
+    if [ -n "${EXISTING}" ] && [ "${EXISTING}" != "container" ]; then \
+      userdel -r "${EXISTING}" 2>/dev/null || true; \
+    fi; \
     if ! id container >/dev/null 2>&1; then \
-      groupadd -g 1000 container || true; \
+      groupadd -g 1000 container 2>/dev/null || true; \
       useradd  -u 1000 -g 1000 -m -d /home/container -s /bin/bash container; \
     fi; \
     install -d -o container -g container -m 0755 /home/container

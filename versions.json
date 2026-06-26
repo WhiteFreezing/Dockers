@@ -68,17 +68,10 @@
       "image": "sapmachine:{version}",
       "versions": ["17", "21"],
       "_note": "Upstream SapMachine images: tag is just the major version; -jre-headless variants exist only for some versions."
-    },
-
-    "dragonwell": {
-      "title": "Alibaba Dragonwell",
-      "description": "Adds JWarmup, Wisp coroutines, ElasticHeap. Niche but powerful for high-concurrency proxies.",
-      "url": "https://github.com/alibaba/dragonwell8",
-      "image": "dragonwell/dragonwell:{version}",
-      "versions": ["11", "17"],
-      "_note": "Dragonwell 8 / 21 published under different image names; sticking to the LTS majors that match the dragonwell/dragonwell tag pattern."
     }
   },
+
+  "_disabled_vendors_note": "Alibaba Dragonwell is intentionally not in this matrix — it's not published on docker.io under a predictable tag pattern (only Alibaba Cloud Container Registry). Open an issue if you need it and we'll wire ACR auth.",
 
   "platforms": ["linux/amd64", "linux/arm64"]
 }
