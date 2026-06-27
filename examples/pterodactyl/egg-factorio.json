@@ -1,0 +1,32 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "Factorio dedicated",
+    "description": "Factorio headless server. Downloads the headless tar on install.",
+    "docker_images": {
+        "ghcr.io/parkervcp/yolks:debian": "ghcr.io/parkervcp/yolks:debian"
+    },
+    "startup": "./bin/x64/factorio --start-server /home/container/save.zip --port {{server.build.default.port}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"changing state from(InGame)\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils\ncd /mnt/server\ncurl -fSL -o factorio.tar.xz 'https://factorio.com/get-download/stable/headless/linux64'\ntar -xJf factorio.tar.xz --strip-components=1\nrm factorio.tar.xz\n./bin/x64/factorio --create save.zip || true\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": []
+}

@@ -1,0 +1,33 @@
+{
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Folia",
+    "author": "whitefreezing@gmail.com",
+    "description": "PaperMC Folia — multithreaded regional tick scheduler. Best for very large, distributed worlds (skyblock, faction). Requires plugins to be Folia-aware.",
+    "features": ["eula", "java_version", "pid_limit"],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:zulu-25": "ghcr.io/whitefreezing/java:zulu-25",
+        "ghcr.io/whitefreezing/java:graalvm-21": "ghcr.io/whitefreezing/java:graalvm-21"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -jar {{SERVER_JARFILE}} nogui",
+    "config": {
+        "files": "{\r\n    \"server.properties\": {\r\n        \"parser\": \"properties\",\r\n        \"find\": { \"server-ip\": \"0.0.0.0\", \"server-port\": \"{{server.build.default.port}}\" }\r\n    }\r\n}",
+        "startup": "{\"done\": \")! For help, type \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl jq ca-certificates\ncd /mnt/server\nMC_VERSION=\"${MINECRAFT_VERSION:-latest}\"\nif [ \"${MC_VERSION}\" = \"latest\" ]; then\n  MC_VERSION=$(curl -fsSL https://api.papermc.io/v2/projects/folia | jq -r '.versions[-1]')\nfi\nBUILD=$(curl -fsSL \"https://api.papermc.io/v2/projects/folia/versions/${MC_VERSION}/builds\" | jq -r '.builds[-1].build')\nJAR=\"folia-${MC_VERSION}-${BUILD}.jar\"\ncurl -fSL -o \"${SERVER_JARFILE}\" \"https://api.papermc.io/v2/projects/folia/versions/${MC_VERSION}/builds/${BUILD}/downloads/${JAR}\"\necho \"eula=${EULA:-false}\" > eula.txt\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "Jar", "description": "JAR filename", "env_variable": "SERVER_JARFILE", "default_value": "folia.jar", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "MC version", "description": "1.21.x or latest", "env_variable": "MINECRAFT_VERSION", "default_value": "latest", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "EULA", "description": "Must be 'true'", "env_variable": "EULA", "default_value": "false", "user_viewable": true, "user_editable": true, "rules": "required|in:true,false", "field_type": "text" }
+    ]
+}

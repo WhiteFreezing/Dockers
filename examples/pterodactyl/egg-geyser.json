@@ -1,0 +1,30 @@
+{
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Geyser standalone",
+    "author": "whitefreezing@gmail.com",
+    "description": "GeyserMC standalone — proxy that lets Bedrock Edition clients connect to Java Edition servers. Run as a sidecar between Bedrock players and your Java server.",
+    "features": ["java_version", "pid_limit"],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -Xmx512M -jar {{SERVER_JARFILE}}",
+    "config": {
+        "files": "{\r\n    \"config.yml\": { \"parser\": \"yaml\", \"find\": { \"bedrock.address\": \"0.0.0.0\", \"bedrock.port\": \"{{server.build.default.port}}\" } }\r\n}",
+        "startup": "{\"done\": \"Done (\"}",
+        "logs": "{}",
+        "stop": "shutdown"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates\ncd /mnt/server\ncurl -fSL -o \"${SERVER_JARFILE}\" \"https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/standalone\"\necho \"[geyser] downloaded latest standalone\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "Jar", "description": "Geyser jar filename", "env_variable": "SERVER_JARFILE", "default_value": "Geyser-Standalone.jar", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" }
+    ]
+}

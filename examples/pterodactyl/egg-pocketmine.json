@@ -1,0 +1,27 @@
+{
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "PocketMine-MP (Bedrock)",
+    "author": "whitefreezing@gmail.com",
+    "description": "PocketMine-MP — PHP-based Minecraft Bedrock Edition server. Plugin-rich Bedrock alternative.",
+    "features": ["pid_limit"],
+    "docker_images": {
+        "pmmp/pocketmine-mp:latest": "pmmp/pocketmine-mp:latest"
+    },
+    "file_denylist": [],
+    "startup": "./start.sh --no-wizard",
+    "config": {
+        "files": "{\r\n    \"server.properties\": { \"parser\": \"properties\", \"find\": { \"server-ip\": \"0.0.0.0\", \"server-port\": \"{{server.build.default.port}}\" } }\r\n}",
+        "startup": "{\"done\": \"Server started\"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates\ncd /mnt/server\ncurl -fSL -o setup.sh https://get.pmmp.io\nbash setup.sh\nchmod +x start.sh\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": []
+}

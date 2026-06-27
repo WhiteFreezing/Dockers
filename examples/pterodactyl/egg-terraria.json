@@ -1,0 +1,32 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "Terraria (tShock)",
+    "description": "Terraria dedicated with tShock plugin support. Mono runtime.",
+    "docker_images": {
+        "ghcr.io/parkervcp/yolks:debian": "ghcr.io/parkervcp/yolks:debian"
+    },
+    "startup": "mono TerrariaServer.exe -world world.wld -port {{server.build.default.port}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"Server started\"}",
+        "logs": "{}",
+        "stop": "exit"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip mono-runtime mono-devel\ncd /mnt/server\necho \"Upload tShock release zip + extract here, then start.\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": []
+}

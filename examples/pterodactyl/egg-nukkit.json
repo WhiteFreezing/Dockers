@@ -1,0 +1,30 @@
+{
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Nukkit (Bedrock)",
+    "author": "whitefreezing@gmail.com",
+    "description": "NukkitX / Cloudburst — Java-based Minecraft Bedrock Edition server. Uses standard JVM tuning.",
+    "features": ["java_version", "pid_limit"],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17",
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=85.0 -jar {{SERVER_JARFILE}}",
+    "config": {
+        "files": "{\r\n    \"server.properties\": { \"parser\": \"properties\", \"find\": { \"server-ip\": \"0.0.0.0\", \"server-port\": \"{{server.build.default.port}}\" } }\r\n}",
+        "startup": "{\"done\": \"Done\"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates\ncd /mnt/server\ncurl -fSL -o \"${SERVER_JARFILE}\" \"https://ci.opencollab.dev/job/NukkitX/job/Nukkit/job/master/lastSuccessfulBuild/artifact/target/nukkit-1.0-SNAPSHOT.jar\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "Jar", "description": "Server jar filename", "env_variable": "SERVER_JARFILE", "default_value": "nukkit.jar", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" }
+    ]
+}

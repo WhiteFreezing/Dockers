@@ -1,0 +1,43 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "BungeeCord (classic)",
+    "description": "The original Spigot proxy. Use Velocity for new deployments.",
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
+    },
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=85.0 -jar {{SERVER_JARFILE}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"Listening on\"}",
+        "logs": "{}",
+        "stop": "end"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates\ncd /mnt/server\ncurl -fSL -o \"${SERVER_JARFILE:-BungeeCord.jar}\" https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/artifact/bootstrap/target/BungeeCord.jar\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Proxy jar",
+            "description": "JAR filename",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "BungeeCord.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        }
+    ]
+}

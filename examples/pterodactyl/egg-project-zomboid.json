@@ -1,0 +1,32 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "Project Zomboid",
+    "description": "Project Zomboid dedicated server. Java-based. Requires SteamCMD on install (anonymous login allowed for the dedicated server app).",
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
+    },
+    "startup": "./start-server.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"SERVER STARTED\"}",
+        "logs": "{}",
+        "stop": "quit"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates lib32gcc-s1 ca-certificates\ncd /mnt/server\nmkdir -p steamcmd\ncd steamcmd\ncurl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar xz\n./steamcmd.sh +force_install_dir /mnt/server +login anonymous +app_update 380870 validate +quit\nchmod +x /mnt/server/start-server.sh 2>/dev/null || true\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": []
+}

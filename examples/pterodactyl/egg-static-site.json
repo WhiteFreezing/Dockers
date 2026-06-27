@@ -1,0 +1,32 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "Static HTML site (nginx)",
+    "description": "Serve a folder of HTML/CSS/JS via nginx. Upload to /home/container/public via SFTP.",
+    "docker_images": {
+        "nginx:alpine": "nginx:alpine"
+    },
+    "startup": "nginx -g 'daemon off;'",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"start worker processes\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/sh\nset -e\nmkdir -p /mnt/server/public\n[ -f /mnt/server/public/index.html ] || echo '<!doctype html><h1>It works.</h1><p>Upload your site to /home/container/public/.</p>' > /mnt/server/public/index.html\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": []
+}

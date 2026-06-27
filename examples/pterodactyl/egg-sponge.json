@@ -1,0 +1,55 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "eula",
+        "java_version",
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "SpongeVanilla",
+    "description": "Sponge platform — independent mod API. Plugin-rich alternative to Forge.",
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21"
+    },
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=90.0 -jar {{SERVER_JARFILE}} nogui",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\")! For help, type \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl ca-certificates\ncd /mnt/server\necho \"Download SpongeVanilla manually from https://spongepowered.org/downloads to /home/container\"\necho \"eula=${EULA:-false}\" > eula.txt\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Jar",
+            "description": "Server jar filename",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "sponge.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "EULA",
+            "description": "Must be 'true'",
+            "env_variable": "EULA",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        }
+    ]
+}

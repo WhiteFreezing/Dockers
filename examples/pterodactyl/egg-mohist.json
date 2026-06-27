@@ -1,0 +1,31 @@
+{
+    "meta": { "version": "PTDL_v2", "update_url": null },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "name": "Mohist",
+    "author": "whitefreezing@gmail.com",
+    "description": "Mohist — Forge + Bukkit hybrid. Run Forge mods AND Bukkit/Spigot/Paper plugins on the same server.",
+    "features": ["eula", "java_version", "pid_limit"],
+    "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
+    },
+    "file_denylist": [],
+    "startup": "./run.sh nogui",
+    "config": {
+        "files": "{\r\n    \"server.properties\": { \"parser\": \"properties\", \"find\": { \"server-ip\": \"0.0.0.0\", \"server-port\": \"{{server.build.default.port}}\" } }\r\n}",
+        "startup": "{\"done\": \")! For help, type \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends curl jq ca-certificates default-jre-headless\ncd /mnt/server\nMC=\"${MINECRAFT_VERSION:-1.20.1}\"\nURL=$(curl -fsSL \"https://mohistmc.com/api/v2/projects/mohist/${MC}/builds\" | jq -r '.builds[-1].url' 2>/dev/null || echo \"\")\nif [ -z \"$URL\" ] || [ \"$URL\" = \"null\" ]; then\n  URL=\"https://mohistmc.com/api/v2/projects/mohist/${MC}/builds/latest/download\"\nfi\ncurl -fSL -o installer.jar \"$URL\"\njava -jar installer.jar --installServer\nrm installer.jar\nchmod +x run.sh 2>/dev/null || true\necho \"eula=${EULA:-false}\" > eula.txt\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        { "name": "MC version", "description": "1.20.1, 1.19.4, 1.16.5", "env_variable": "MINECRAFT_VERSION", "default_value": "1.20.1", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
+        { "name": "EULA", "description": "Must be 'true'", "env_variable": "EULA", "default_value": "false", "user_viewable": true, "user_editable": true, "rules": "required|in:true,false", "field_type": "text" }
+    ]
+}

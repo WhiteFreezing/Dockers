@@ -1,0 +1,53 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-06-27T00:00:00+00:00",
+    "author": "whitefreezing@gmail.com",
+    "features": [
+        "pid_limit"
+    ],
+    "file_denylist": [],
+    "name": "Pycord Discord bot",
+    "description": "Modern Discord bot framework (fork of discord.py). Clones git repo on install, deps auto-install on first boot.",
+    "docker_images": {
+        "ghcr.io/whitefreezing/python:3.13": "ghcr.io/whitefreezing/python:3.13"
+    },
+    "startup": "python {{ENTRYPOINT_FILE}}",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"Logged in as\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\napt-get update && apt-get install -y --no-install-recommends git ca-certificates\ncd /mnt/server\nif [ -n \"${GIT_REPO}\" ] && [ ! -d .git ]; then\n  git clone --depth 1 --branch \"${GIT_BRANCH:-main}\" \"${GIT_REPO}\" .\nfi\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git repo",
+            "description": "https or ssh URL to clone",
+            "env_variable": "GIT_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Entry file",
+            "description": "e.g. bot.py",
+            "env_variable": "ENTRYPOINT_FILE",
+            "default_value": "bot.py",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        }
+    ]
+}
