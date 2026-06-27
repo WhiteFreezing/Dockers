@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hadolint/hadolint-action@v3.1.0
+      - uses: hadolint/hadolint-action@v3.3.0
         with:
           dockerfile: templates/Dockerfile
           ignore: DL3006,DL3008,DL3009,DL3015,DL3033,DL3041,DL4006,SC2015
