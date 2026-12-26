@@ -61,6 +61,7 @@
       "description": "SAP's OpenJDK fork.",
       "url": "https://sap.github.io/SapMachine/",
       "image": "sapmachine:{version}",
+      "platforms": { "17": "linux/amd64" },
       "versions": ["17", "21", "25"]
     }
   },

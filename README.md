@@ -26,7 +26,7 @@ Built, cosign-signed and pushed weekly to GHCR.
 | `graalvm`       | 17, 21, 23, 25                    |
 | `semeru`        | 11, 17, 21, 25                    |
 | `microsoft`     | 11, 17, 21, 25                    |
-| `sapmachine`    | 17, 21, 25                        |
+| `sapmachine`    | 17 (amd64 only), 21, 25           |
 
 Each tag also publishes a date variant (`adoptium-21-20260627`) and a
 short-commit variant (`adoptium-21-abc1234`).
