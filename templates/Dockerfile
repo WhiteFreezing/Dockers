@@ -80,7 +80,7 @@ USER container
 WORKDIR /home/container
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-  CMD java -version >/dev/null 2>&1 || exit 1
+  CMD ["java", "-version"]
 
 STOPSIGNAL SIGTERM
 

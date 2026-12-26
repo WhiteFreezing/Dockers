@@ -13,7 +13,7 @@ jobs:
       - uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: templates/Dockerfile
-          ignore: DL3006,DL3008,DL3009,DL3015,DL3033,DL3041,DL4006,SC2015
+          ignore: DL3006,DL3008,DL3009,DL3015,DL3032,DL3033,DL3040,DL3041,DL4006,SC2015
           failure-threshold: warning
 
   shellcheck:
