@@ -38,6 +38,10 @@ RUN set -eux; \
         locale-gen; \
       fi; \
       rm -rf /var/lib/apt/lists/*; \
+    elif command -v dnf >/dev/null 2>&1; then \
+      dnf install -y --allowerasing ca-certificates curl tar gzip tzdata iproute procps-ng which shadow-utils findutils glibc-langpack-en; \
+      dnf clean all; \
+      rm -rf /var/cache/dnf; \
     elif command -v yum >/dev/null 2>&1; then \
       yum install -y ca-certificates curl tar gzip tzdata iproute procps-ng which shadow-utils glibc-langpack-en; \
       yum clean all; \

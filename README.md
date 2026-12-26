@@ -11,30 +11,31 @@ Built, cosign-signed and pushed weekly to GHCR.
 
 | Package                                | Versions                              |
 |----------------------------------------|---------------------------------------|
-| `ghcr.io/whitefreezing/java`           | 31 vendor+version combos              |
-| `ghcr.io/whitefreezing/nodejs`         | 18, 20, 22, 24                        |
-| `ghcr.io/whitefreezing/python`         | 3.11, 3.12, 3.13                      |
+| `ghcr.io/whitefreezing/java`           | 41 vendor+version combos              |
+| `ghcr.io/whitefreezing/nodejs`         | 20, 22, 24, 26                        |
+| `ghcr.io/whitefreezing/python`         | 3.11, 3.12, 3.13, 3.14, 3.15          |
 
 ## Tags
 
 | Vendor          | Versions                          |
 |-----------------|-----------------------------------|
-| `adoptium`      | 8, 11, 17, 21                     |
-| `corretto`      | 8, 11, 17, 21                     |
-| `liberica`      | 8, 11, 17, 21, 24, 25             |
-| `zulu`          | 8, 11, 17, 21, 23, 24, 25         |
+| `adoptium`      | 8, 11, 17, 21, 25, 26             |
+| `corretto`      | 8, 11, 17, 21, 25                 |
+| `liberica`      | 8, 11, 17, 21, 24, 25, 26         |
+| `zulu`          | 8, 11, 17, 21, 23, 24, 25, 26     |
 | `graalvm`       | 17, 21, 23, 25                    |
-| `semeru`        | 11, 17, 21                        |
-| `microsoft`     | 11, 17, 21                        |
-| `sapmachine`    | 17, 21                            |
+| `semeru`        | 11, 17, 21, 25                    |
+| `microsoft`     | 11, 17, 21, 25                    |
+| `sapmachine`    | 17, 21, 25                        |
 
 Each tag also publishes a date variant (`adoptium-21-20260627`) and a
 short-commit variant (`adoptium-21-abc1234`).
 
 | Java | Use for                              |
 |------|--------------------------------------|
-| 25   | LTS, current                          |
-| 21   | LTS, recommended baseline             |
+| 26   | Short-term release                    |
+| 25   | LTS, required by Minecraft 26.1+      |
+| 21   | LTS, Minecraft 1.20.5 – 1.21.x        |
 | 17   | Paper 1.18 – 1.20.4, Fabric 1.17+     |
 | 11   | Paper / Spigot 1.17.x                 |
 | 8    | Legacy 1.16 and older                 |
@@ -64,7 +65,7 @@ Or generate them: `./scripts/aikar-flags.sh 4096 server.jar`.
 
 ## Eggs
 
-Nine import-ready Pterodactyl eggs in `examples/pterodactyl/`:
+Import-ready Pterodactyl eggs in `examples/pterodactyl/`:
 
 | File              | Type             |
 |-------------------|------------------|
@@ -78,8 +79,8 @@ Nine import-ready Pterodactyl eggs in `examples/pterodactyl/`:
 | `egg-nodejs-bot.json`    | Node.js application    |
 | `egg-python-bot.json`    | Python application     |
 
-Each MC egg lists multiple `docker_images` (Adoptium 17/21, GraalVM,
-Semeru) so users can switch JVM from the Pterodactyl UI without
+Each MC egg lists multiple `docker_images` (Adoptium 17/21/25, GraalVM,
+Semeru, Zulu) so users can switch JVM from the Pterodactyl UI without
 re-importing.
 
 ## What's inside
@@ -102,8 +103,8 @@ version, server config and the resolved `STARTUP` line. Set
 Single-Dockerfile-per-stack images for non-Java workloads:
 
 ```
-ghcr.io/whitefreezing/nodejs:20     pnpm + yarn via corepack
-ghcr.io/whitefreezing/python:3.12   pip + pipx + uv
+ghcr.io/whitefreezing/nodejs:24     pnpm + yarn via corepack
+ghcr.io/whitefreezing/python:3.14   pip + pipx + uv
 ```
 
 Both run as `container` (uid 1000), `tini` PID 1, healthchecked,
@@ -187,7 +188,7 @@ Dockers/
 ├── stacks/
 │   ├── nodejs/                   Dockerfile + entrypoint
 │   └── python/                   Dockerfile + entrypoint
-├── examples/pterodactyl/         9 ready-to-import eggs
+├── examples/pterodactyl/         ready-to-import eggs
 ├── scripts/
 │   ├── aikar-flags.sh
 │   ├── download-paper.sh

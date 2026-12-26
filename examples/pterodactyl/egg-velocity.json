@@ -12,9 +12,10 @@
         "pid_limit"
     ],
     "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-25": "ghcr.io/whitefreezing/java:adoptium-25",
         "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
-        "ghcr.io/whitefreezing/java:graalvm-21": "ghcr.io/whitefreezing/java:graalvm-21",
-        "ghcr.io/whitefreezing/java:dragonwell-21": "ghcr.io/whitefreezing/java:dragonwell-21"
+        "ghcr.io/whitefreezing/java:graalvm-25": "ghcr.io/whitefreezing/java:graalvm-25",
+        "ghcr.io/whitefreezing/java:zulu-25": "ghcr.io/whitefreezing/java:zulu-25"
     },
     "file_denylist": [],
     "startup": "java -Xms128M -XX:MaxRAMPercentage=80.0 -XX:+UseG1GC -XX:G1HeapRegionSize=4M -XX:+UnlockExperimentalVMOptions -XX:+ParallelRefProcEnabled -XX:+AlwaysPreTouch -XX:MaxInlineLevel=15 -jar {{SERVER_JARFILE}}",
@@ -26,7 +27,7 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\ncd /mnt/server\n\nVEL_VERSION=\"${VELOCITY_VERSION:-latest}\"\nif [ \"${VEL_VERSION}\" = \"latest\" ]; then\n  VEL_VERSION=$(curl -s https://api.papermc.io/v2/projects/velocity | jq -r '.versions[-1]')\nfi\nBUILD=$(curl -s \"https://api.papermc.io/v2/projects/velocity/versions/${VEL_VERSION}/builds\" | jq -r '.builds[-1].build')\nJAR=\"velocity-${VEL_VERSION}-${BUILD}.jar\"\nURL=\"https://api.papermc.io/v2/projects/velocity/versions/${VEL_VERSION}/builds/${BUILD}/downloads/${JAR}\"\necho \"[velocity] ${VEL_VERSION} build ${BUILD}\"\ncurl -fSL -o \"${SERVER_JARFILE}\" \"${URL}\"\n",
+            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\nmkdir -p /mnt/server\ncd /mnt/server\n\nAPI=\"https://fill.papermc.io/v3/projects/velocity\"\nUA=\"WhiteFreezing-Dockers (https://github.com/WhiteFreezing/Dockers)\"\nVERSION=\"${VELOCITY_VERSION:-latest}\"\nif [ \"${VERSION}\" = \"latest\" ]; then\n  VERSION=$(curl -fsSL -A \"${UA}\" \"${API}\" | jq -r '[.versions[][] | select(test(\"-(pre|rc|SNAPSHOT)\") | not)][0]')\nfi\nDATA=$(curl -fsSL -A \"${UA}\" \"${API}/versions/${VERSION}/builds/latest\")\nURL=$(echo \"${DATA}\" | jq -r '.downloads[\"server:default\"].url')\nSHA=$(echo \"${DATA}\" | jq -r '.downloads[\"server:default\"].checksums.sha256')\necho \"[velocity] ${VERSION} build $(echo \"${DATA}\" | jq -r '.id') ($(echo \"${DATA}\" | jq -r '.channel'))\"\ncurl -fSL -A \"${UA}\" -o \"${SERVER_JARFILE}\" \"${URL}\"\necho \"${SHA}  ${SERVER_JARFILE}\" | sha256sum -c -\n",
             "container": "ghcr.io/parkervcp/installers:debian",
             "entrypoint": "bash"
         }

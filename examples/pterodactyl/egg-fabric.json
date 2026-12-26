@@ -13,6 +13,7 @@
         "pid_limit"
     ],
     "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-25": "ghcr.io/whitefreezing/java:adoptium-25",
         "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
         "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
     },

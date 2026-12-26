@@ -12,6 +12,7 @@
     "name": "Express.js",
     "description": "Generic Express.js HTTP API or web app.",
     "docker_images": {
+        "ghcr.io/whitefreezing/nodejs:24": "ghcr.io/whitefreezing/nodejs:24",
         "ghcr.io/whitefreezing/nodejs:22": "ghcr.io/whitefreezing/nodejs:22"
     },
     "startup": "node {{ENTRYPOINT_FILE}}",

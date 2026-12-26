@@ -11,9 +11,10 @@
         "pid_limit"
     ],
     "docker_images": {
+        "ghcr.io/whitefreezing/nodejs:24": "ghcr.io/whitefreezing/nodejs:24",
+        "ghcr.io/whitefreezing/nodejs:26": "ghcr.io/whitefreezing/nodejs:26",
         "ghcr.io/whitefreezing/nodejs:22": "ghcr.io/whitefreezing/nodejs:22",
-        "ghcr.io/whitefreezing/nodejs:20": "ghcr.io/whitefreezing/nodejs:20",
-        "ghcr.io/whitefreezing/nodejs:18": "ghcr.io/whitefreezing/nodejs:18"
+        "ghcr.io/whitefreezing/nodejs:20": "ghcr.io/whitefreezing/nodejs:20"
     },
     "file_denylist": [],
     "startup": "node {{ENTRYPOINT_FILE}}",

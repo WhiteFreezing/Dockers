@@ -13,10 +13,12 @@
         "pid_limit"
     ],
     "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-25": "ghcr.io/whitefreezing/java:adoptium-25",
         "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
         "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17",
-        "ghcr.io/whitefreezing/java:graalvm-21": "ghcr.io/whitefreezing/java:graalvm-21",
-        "ghcr.io/whitefreezing/java:semeru-21": "ghcr.io/whitefreezing/java:semeru-21"
+        "ghcr.io/whitefreezing/java:graalvm-25": "ghcr.io/whitefreezing/java:graalvm-25",
+        "ghcr.io/whitefreezing/java:semeru-25": "ghcr.io/whitefreezing/java:semeru-25",
+        "ghcr.io/whitefreezing/java:zulu-25": "ghcr.io/whitefreezing/java:zulu-25"
     },
     "file_denylist": [],
     "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1 -Dusing.aikars.flags=https://mcflags.emc.gs -Daikars.new.flags=true -jar {{SERVER_JARFILE}} nogui",
@@ -28,7 +30,7 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nMC_VERSION=\"${MINECRAFT_VERSION:-latest}\"\nif [ \"${MC_VERSION}\" = \"latest\" ]; then\n  MC_VERSION=$(curl -s https://api.papermc.io/v2/projects/paper | jq -r '.versions[-1]')\n  echo \"[paper] resolved 'latest' → ${MC_VERSION}\"\nfi\n\nBUILD=${BUILD_NUMBER:-latest}\nif [ \"${BUILD}\" = \"latest\" ]; then\n  BUILD=$(curl -s \"https://api.papermc.io/v2/projects/paper/versions/${MC_VERSION}/builds\" | jq -r '[.builds[] | select(.channel == \"default\") | .build] | last')\n  if [ \"${BUILD}\" = \"null\" ]; then\n    BUILD=$(curl -s \"https://api.papermc.io/v2/projects/paper/versions/${MC_VERSION}/builds\" | jq -r '.builds | last | .build')\n  fi\n  echo \"[paper] resolved 'latest' build → ${BUILD}\"\nfi\n\nJAR=\"paper-${MC_VERSION}-${BUILD}.jar\"\nURL=\"https://api.papermc.io/v2/projects/paper/versions/${MC_VERSION}/builds/${BUILD}/downloads/${JAR}\"\n\necho \"[paper] downloading ${JAR}\"\ncurl -fSL -o \"${SERVER_JARFILE}\" \"${URL}\"\n\nif [ -z \"${EULA}\" ] || [ \"${EULA}\" != \"true\" ]; then\n  echo \"[paper] reminder: set EULA=true to accept the Minecraft EULA\"\nfi\necho \"eula=${EULA:-false}\" > eula.txt\n\necho \"[paper] install done\"\n",
+            "script": "#!/bin/bash\nset -e\napt-get update\napt-get install -y --no-install-recommends curl jq ca-certificates\nmkdir -p /mnt/server\ncd /mnt/server\n\nAPI=\"https://fill.papermc.io/v3/projects/paper\"\nUA=\"WhiteFreezing-Dockers (https://github.com/WhiteFreezing/Dockers)\"\nVERSION=\"${MINECRAFT_VERSION:-latest}\"\nif [ \"${VERSION}\" = \"latest\" ]; then\n  VERSION=$(curl -fsSL -A \"${UA}\" \"${API}\" | jq -r '[.versions[][] | select(test(\"-(pre|rc|SNAPSHOT)\") | not)][0]')\nfi\nBUILD=\"${BUILD_NUMBER:-latest}\"\nif [ \"${BUILD}\" = \"latest\" ]; then\n  DATA=$(curl -fsSL -A \"${UA}\" \"${API}/versions/${VERSION}/builds\" | jq '([.[] | select(.channel == \"STABLE\")] + .)[0]')\nelse\n  DATA=$(curl -fsSL -A \"${UA}\" \"${API}/versions/${VERSION}/builds/${BUILD}\")\nfi\nURL=$(echo \"${DATA}\" | jq -r '.downloads[\"server:default\"].url')\nSHA=$(echo \"${DATA}\" | jq -r '.downloads[\"server:default\"].checksums.sha256')\necho \"[paper] ${VERSION} build $(echo \"${DATA}\" | jq -r '.id') ($(echo \"${DATA}\" | jq -r '.channel'))\"\ncurl -fSL -A \"${UA}\" -o \"${SERVER_JARFILE}\" \"${URL}\"\necho \"${SHA}  ${SERVER_JARFILE}\" | sha256sum -c -\necho \"eula=${EULA:-false}\" > eula.txt\n",
             "container": "ghcr.io/parkervcp/installers:debian",
             "entrypoint": "bash"
         }

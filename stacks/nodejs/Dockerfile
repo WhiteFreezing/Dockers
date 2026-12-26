@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-ARG NODE_VERSION=20
+ARG NODE_VERSION=24
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 
 ARG NODE_VERSION
@@ -29,6 +29,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       tini ca-certificates curl tzdata git python3 make g++ \
     && rm -rf /var/lib/apt/lists/* \
+    && { command -v corepack >/dev/null || npm install -g corepack; } \
     && corepack enable \
     && corepack prepare pnpm@latest --activate \
     && corepack prepare yarn@stable --activate

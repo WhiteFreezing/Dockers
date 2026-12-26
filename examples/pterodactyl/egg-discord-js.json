@@ -12,6 +12,7 @@
     "name": "discord.js bot",
     "description": "Discord bot using discord.js v14. Clones git repo, auto-installs node_modules on first start.",
     "docker_images": {
+        "ghcr.io/whitefreezing/nodejs:24": "ghcr.io/whitefreezing/nodejs:24",
         "ghcr.io/whitefreezing/nodejs:22": "ghcr.io/whitefreezing/nodejs:22"
     },
     "startup": "node {{ENTRYPOINT_FILE}}",

@@ -14,7 +14,8 @@
     "name": "SpongeVanilla",
     "description": "Sponge platform — independent mod API. Plugin-rich alternative to Forge.",
     "docker_images": {
-        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21"
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-25": "ghcr.io/whitefreezing/java:adoptium-25"
     },
     "startup": "java -Xms128M -XX:MaxRAMPercentage=90.0 -jar {{SERVER_JARFILE}} nogui",
     "config": {

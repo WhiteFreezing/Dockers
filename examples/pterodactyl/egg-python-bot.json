@@ -11,6 +11,8 @@
         "pid_limit"
     ],
     "docker_images": {
+        "ghcr.io/whitefreezing/python:3.14": "ghcr.io/whitefreezing/python:3.14",
+        "ghcr.io/whitefreezing/python:3.15": "ghcr.io/whitefreezing/python:3.15",
         "ghcr.io/whitefreezing/python:3.13": "ghcr.io/whitefreezing/python:3.13",
         "ghcr.io/whitefreezing/python:3.12": "ghcr.io/whitefreezing/python:3.12",
         "ghcr.io/whitefreezing/python:3.11": "ghcr.io/whitefreezing/python:3.11"
