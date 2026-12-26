@@ -1,11 +1,19 @@
 {
-    "meta": { "version": "PTDL_v2", "update_url": null },
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
     "exported_at": "2026-06-27T00:00:00+00:00",
     "name": "Quilt",
     "author": "whitefreezing@gmail.com",
     "description": "QuiltMC — Fabric-compatible modloader fork. Drop-in replacement with extra hooks.",
-    "features": ["eula", "java_version", "pid_limit"],
+    "features": [
+        "eula",
+        "java_version",
+        "pid_limit"
+    ],
     "docker_images": {
+        "ghcr.io/whitefreezing/java:adoptium-25": "ghcr.io/whitefreezing/java:adoptium-25",
         "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
         "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
     },
@@ -25,8 +33,35 @@
         }
     },
     "variables": [
-        { "name": "Jar", "description": "JAR filename", "env_variable": "SERVER_JARFILE", "default_value": "quilt-server.jar", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
-        { "name": "MC version", "description": "1.21.x or latest", "env_variable": "MINECRAFT_VERSION", "default_value": "latest", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text" },
-        { "name": "EULA", "description": "Must be 'true'", "env_variable": "EULA", "default_value": "false", "user_viewable": true, "user_editable": true, "rules": "required|in:true,false", "field_type": "text" }
+        {
+            "name": "Jar",
+            "description": "JAR filename",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "quilt-server.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "MC version",
+            "description": "1.21.x or latest",
+            "env_variable": "MINECRAFT_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "EULA",
+            "description": "Must be 'true'",
+            "env_variable": "EULA",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        }
     ]
 }

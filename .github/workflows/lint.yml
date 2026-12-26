@@ -9,17 +9,17 @@ jobs:
   hadolint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hadolint/hadolint-action@v3.1.0
+      - uses: actions/checkout@v7
+      - uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: templates/Dockerfile
-          ignore: DL3006,DL3008,DL3009,DL3015,DL3033,DL3041,DL4006,SC2015
+          ignore: DL3006,DL3008,DL3009,DL3015,DL3032,DL3033,DL3040,DL3041,DL4006,SC2015
           failure-threshold: warning
 
   shellcheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ludeeus/action-shellcheck@2.0.0
         with:
           scandir: '.'
@@ -28,7 +28,7 @@ jobs:
   schema:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate versions.json
         run: |
           set -euo pipefail

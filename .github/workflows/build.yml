@@ -25,7 +25,7 @@ jobs:
     outputs:
       include: ${{ steps.gen.outputs.include }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: gen
         run: |
           set -euo pipefail
@@ -34,6 +34,7 @@ jobs:
               | $v.value.versions[] as $jv
               | { vendor: $v.key,
                   java:   $jv,
+                  platforms: ($v.value.platforms[$jv]? // "linux/amd64,linux/arm64"),
                   base:   ($v.value.image | gsub("\\{version\\}"; $jv)) } ]
           ' versions.json)
           echo "include=$include" >> "$GITHUB_OUTPUT"
@@ -48,12 +49,12 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.matrix.outputs.include) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
@@ -67,7 +68,7 @@ jobs:
           cp entrypoint.sh        build/entrypoint.sh
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/java
           tags: |
@@ -76,11 +77,11 @@ jobs:
             type=sha,prefix=${{ matrix.vendor }}-${{ matrix.java }}-,format=short
 
       - id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: build
           file: build/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ matrix.platforms }}
           push: ${{ github.event_name != 'pull_request' }}
           provenance: true
           sbom: true
@@ -95,7 +96,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@v4.1.4
         if: github.event_name != 'pull_request'
 
       - name: Sign image (keyless)
@@ -107,3 +108,13 @@ jobs:
           for tag in $TAGS; do
             cosign sign --yes "${tag}@${DIGEST}"
           done
+
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable build.yml -R "$GITHUB_REPOSITORY"

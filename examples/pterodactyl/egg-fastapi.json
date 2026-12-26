@@ -12,6 +12,7 @@
     "name": "FastAPI",
     "description": "FastAPI Python web app via uvicorn. Clones from git, auto-installs requirements.",
     "docker_images": {
+        "ghcr.io/whitefreezing/python:3.14": "ghcr.io/whitefreezing/python:3.14",
         "ghcr.io/whitefreezing/python:3.13": "ghcr.io/whitefreezing/python:3.13"
     },
     "startup": "uvicorn main:app --host 0.0.0.0 --port {{server.build.default.port}} --workers ${WORKERS}",

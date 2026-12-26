@@ -14,7 +14,9 @@
     "name": "Vanilla Minecraft",
     "description": "Official Mojang vanilla server. Pulls the exact server.jar from Mojang's piston-meta API for the chosen MC version.",
     "docker_images": {
-        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21"
+        "ghcr.io/whitefreezing/java:adoptium-25": "ghcr.io/whitefreezing/java:adoptium-25",
+        "ghcr.io/whitefreezing/java:adoptium-21": "ghcr.io/whitefreezing/java:adoptium-21",
+        "ghcr.io/whitefreezing/java:adoptium-17": "ghcr.io/whitefreezing/java:adoptium-17"
     },
     "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -XX:+UseG1GC -jar {{SERVER_JARFILE}} nogui",
     "config": {

@@ -12,6 +12,7 @@
     "name": "Pycord Discord bot",
     "description": "Modern Discord bot framework (fork of discord.py). Clones git repo on install, deps auto-install on first boot.",
     "docker_images": {
+        "ghcr.io/whitefreezing/python:3.14": "ghcr.io/whitefreezing/python:3.14",
         "ghcr.io/whitefreezing/python:3.13": "ghcr.io/whitefreezing/python:3.13"
     },
     "startup": "python {{ENTRYPOINT_FILE}}",
